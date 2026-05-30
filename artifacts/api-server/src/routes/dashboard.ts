@@ -189,6 +189,14 @@ router.get("/dashboard/summary", requireAuth, async (req, res): Promise<void> =>
     nonGroupNetBalance += owed - iOwe;
   }
 
+  const nonGroupNetByCurrency = Array.from(nonGroupByCurrency.entries())
+    .map(([currency, { owed, iOwe }]) => ({
+      currency,
+      amount: round2(owed - iOwe),
+    }))
+    .filter((b) => Math.abs(b.amount) > 0.001)
+    .sort((a, b) => a.currency.localeCompare(b.currency));
+
   res.json({
     totalOwed: round2(totalOwed),
     totalIOwe: round2(totalIOwe),
@@ -198,6 +206,7 @@ router.get("/dashboard/summary", requireAuth, async (req, res): Promise<void> =>
     nonGroupNetBalance: round2(nonGroupNetBalance),
     nonGroupExpenseCount: nonGroupExpenseIds.length,
     totalsByCurrency,
+    nonGroupNetByCurrency,
   });
 });
 

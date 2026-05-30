@@ -219,25 +219,36 @@ export default function DashboardScreen() {
                 >
                   Non-group expenses
                 </Text>
-                <Text
-                  style={[
-                    styles.groupBalance,
-                    {
-                      color:
-                        (data?.nonGroupNetBalance ?? 0) > 0
-                          ? colors.positive
-                          : (data?.nonGroupNetBalance ?? 0) < 0
-                            ? colors.negative
-                            : colors.mutedForeground,
-                    },
-                  ]}
-                >
-                  {(data?.nonGroupNetBalance ?? 0) > 0
-                    ? `you are owed ${formatCurrency(data!.nonGroupNetBalance!, myCurrency)}`
-                    : (data?.nonGroupNetBalance ?? 0) < 0
-                      ? `you owe ${formatCurrency(Math.abs(data!.nonGroupNetBalance!), myCurrency)}`
-                      : "settled up"}
-                </Text>
+                {(() => {
+                  const balances = (data?.nonGroupNetByCurrency ?? []).filter(
+                    (b) => Math.abs(b.amount) > 0.01,
+                  );
+                  if (balances.length === 0) {
+                    return (
+                      <Text style={[styles.groupBalance, { color: colors.mutedForeground }]}>
+                        settled up
+                      </Text>
+                    );
+                  }
+                  return (
+                    <View style={{ gap: 1 }}>
+                      {balances.map((b) => (
+                        <Text
+                          key={b.currency}
+                          style={[
+                            styles.groupBalance,
+                            { color: b.amount > 0 ? colors.positive : colors.negative },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {b.amount > 0
+                            ? `you are owed ${formatCurrency(b.amount, b.currency)}`
+                            : `you owe ${formatCurrency(Math.abs(b.amount), b.currency)}`}
+                        </Text>
+                      ))}
+                    </View>
+                  );
+                })()}
               </View>
               <Feather name="chevron-right" size={20} color={colors.mutedForeground} />
             </Card>

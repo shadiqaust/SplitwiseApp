@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Layout } from "@/components/layout";
 import { Link } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowUpRight, ArrowDownRight, Activity, DollarSign, Users } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, Activity, DollarSign, Users, ChevronRight } from "lucide-react";
 import { AddExpenseCTA } from "@/components/add-expense-cta";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
@@ -20,6 +20,8 @@ interface GroupRowData {
   isVirtual: boolean;
   avatarUrl?: string | null;
   currency?: string;
+  /** Per-currency balances (virtual non-group row only). */
+  balances?: { currency: string; amount: number }[];
 }
 
 export function DashboardPage() {
@@ -41,6 +43,7 @@ export function DashboardPage() {
       balance: summary.nonGroupNetBalance ?? 0,
       isVirtual: true,
       currency: myCurrency,
+      balances: summary.nonGroupNetByCurrency ?? [],
     };
     const real: GroupRowData[] = (summary.groupSummaries ?? []).map((g) => ({
       href: `/groups/${g.groupId}`,
@@ -212,45 +215,76 @@ export function DashboardPage() {
                   ref={scrollRootRef}
                   className="max-h-96 overflow-y-auto pr-1 -mr-1 space-y-2"
                 >
-                  {visibleGroups.map((group) => (
-                    <Link key={group.href} href={group.href}>
-                      <div className="flex items-center justify-between gap-3 p-3 rounded-lg border hover:bg-muted/50 transition-colors cursor-pointer">
-                        <div className="flex items-center gap-3 min-w-0">
-                          {group.isVirtual ? (
-                            <div className="w-9 h-9 rounded-lg bg-accent flex items-center justify-center flex-shrink-0">
-                              <DollarSign className="w-4 h-4 text-accent-foreground" />
+                  {visibleGroups.map((group) => {
+                    // For the virtual non-group row use per-currency balances;
+                    // for real groups use the single-currency balance.
+                    const activeBalances = (group.balances ?? []).filter(
+                      (b) => Math.abs(b.amount) > 0.01,
+                    );
+                    const isMultiCurrency = activeBalances.length > 0;
+                    const settled = isMultiCurrency
+                      ? activeBalances.length === 0
+                      : Math.abs(group.balance) < 0.01;
+                    return (
+                      <Link key={group.href} href={group.href}>
+                        <Card className="hover:bg-muted/50 transition-colors cursor-pointer">
+                          <CardContent className="p-3 flex items-center gap-3">
+                            {group.isVirtual ? (
+                              <div className="w-10 h-10 rounded-lg bg-accent flex items-center justify-center flex-shrink-0">
+                                <DollarSign className="w-5 h-5 text-accent-foreground" />
+                              </div>
+                            ) : group.avatarUrl ? (
+                              <img
+                                src={resolveAvatarUrl(group.avatarUrl) ?? group.avatarUrl}
+                                alt={group.name}
+                                className="w-10 h-10 rounded-lg object-cover flex-shrink-0"
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded-lg bg-accent flex items-center justify-center flex-shrink-0">
+                                <span className="text-sm font-semibold text-accent-foreground">
+                                  {group.name.charAt(0).toUpperCase()}
+                                </span>
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <p className="font-semibold truncate">{group.name}</p>
+                              {isMultiCurrency ? (
+                                <div className="flex flex-wrap gap-x-2 gap-y-0.5">
+                                  {activeBalances.map((b) => (
+                                    <span
+                                      key={b.currency}
+                                      className={cn(
+                                        "text-sm font-medium",
+                                        b.amount > 0 ? "text-primary" : "text-destructive",
+                                      )}
+                                    >
+                                      {b.amount > 0
+                                        ? `you are owed ${formatCurrency(b.amount, b.currency)}`
+                                        : `you owe ${formatCurrency(Math.abs(b.amount), b.currency)}`}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : settled ? (
+                                <p className="text-sm text-muted-foreground">All settled up</p>
+                              ) : (
+                                <p
+                                  className={cn(
+                                    "text-sm font-medium",
+                                    group.balance > 0 ? "text-primary" : "text-destructive",
+                                  )}
+                                >
+                                  {group.balance > 0
+                                    ? `you are owed ${formatCurrency(group.balance, group.currency)}`
+                                    : `you owe ${formatCurrency(Math.abs(group.balance), group.currency)}`}
+                                </p>
+                              )}
                             </div>
-                          ) : group.avatarUrl ? (
-                            <img
-                              src={resolveAvatarUrl(group.avatarUrl) ?? group.avatarUrl}
-                              alt={group.name}
-                              className="w-9 h-9 rounded-lg object-cover flex-shrink-0"
-                            />
-                          ) : (
-                            <div className="w-9 h-9 rounded-lg bg-accent flex items-center justify-center flex-shrink-0">
-                              <span className="text-sm font-semibold text-accent-foreground">
-                                {group.name.charAt(0).toUpperCase()}
-                              </span>
-                            </div>
-                          )}
-                          <span className="font-medium truncate">{group.name}</span>
-                        </div>
-                        <span
-                          className={cn(
-                            "font-medium whitespace-nowrap",
-                            group.balance > 0
-                              ? "text-primary"
-                              : group.balance < 0
-                                ? "text-destructive"
-                                : "text-muted-foreground",
-                          )}
-                        >
-                          {group.balance > 0 ? "+" : ""}
-                          {formatCurrency(group.balance, group.currency)}
-                        </span>
-                      </div>
-                    </Link>
-                  ))}
+                            <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                          </CardContent>
+                        </Card>
+                      </Link>
+                    );
+                  })}
                   {hasMore && (
                     <div
                       ref={sentinelRef}

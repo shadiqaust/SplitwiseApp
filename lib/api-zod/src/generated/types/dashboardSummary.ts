@@ -23,4 +23,6 @@ export interface DashboardSummary {
   nonGroupExpenseCount: number;
   /** Per-currency breakdown of balances. Each currency is reported separately so amounts in different currencies are never summed. */
   totalsByCurrency: CurrencyTotal[];
+  /** Per-currency non-group net balances. Positive = you are owed. */
+  nonGroupNetByCurrency?: { currency: string; amount: number }[];
 }
