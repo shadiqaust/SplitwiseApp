@@ -254,22 +254,20 @@ export function DashboardPage() {
                                     <span
                                       key={b.currency}
                                       className={cn(
-                                        "text-sm font-medium",
+                                        "text-xs",
                                         b.amount > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
                                       )}
                                     >
-                                      {b.amount > 0
-                                        ? `you are owed ${formatCurrency(b.amount, b.currency)}`
-                                        : `you owe ${formatCurrency(Math.abs(b.amount), b.currency)}`}
+                                      {b.amount > 0 ? "+" : "-"}{formatCurrency(Math.abs(b.amount), b.currency)}
                                     </span>
                                   ))}
                                 </div>
                               ) : settled ? (
-                                <p className="text-sm text-muted-foreground">All settled up</p>
+                                <p className="text-xs text-muted-foreground">All settled up</p>
                               ) : (
                                 <p
                                   className={cn(
-                                    "text-sm font-medium",
+                                    "text-xs",
                                     group.balance > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
                                   )}
                                 >
@@ -278,6 +276,32 @@ export function DashboardPage() {
                                     : `you owe ${formatCurrency(Math.abs(group.balance), group.currency)}`}
                                 </p>
                               )}
+                            </div>
+                            <div className="shrink-0 text-right">
+                              {isMultiCurrency ? (
+                                <div className="flex flex-col items-end gap-0.5">
+                                  {activeBalances.map((b) => (
+                                    <span
+                                      key={b.currency}
+                                      className={cn(
+                                        "text-sm font-semibold",
+                                        b.amount > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
+                                      )}
+                                    >
+                                      {b.amount > 0 ? "+" : ""}{formatCurrency(b.amount, b.currency)}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : !settled ? (
+                                <span
+                                  className={cn(
+                                    "text-sm font-semibold whitespace-nowrap",
+                                    group.balance > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
+                                  )}
+                                >
+                                  {group.balance > 0 ? "+" : ""}{formatCurrency(group.balance, group.currency)}
+                                </span>
+                              ) : null}
                             </div>
                             <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                           </CardContent>
