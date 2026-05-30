@@ -1911,7 +1911,7 @@ export function GroupDetailPage() {
                           className={cn(
                             "font-medium text-sm whitespace-nowrap",
                             lentOrBorrowed > 0
-                              ? "text-primary"
+                              ? "text-emerald-600 dark:text-emerald-400"
                               : lentOrBorrowed < 0
                                 ? "text-destructive"
                                 : "text-muted-foreground",

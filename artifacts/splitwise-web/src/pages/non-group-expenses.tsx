@@ -278,7 +278,7 @@ export function NonGroupExpensesPage() {
                         key={b.currency}
                         className={cn(
                           "text-2xl sm:text-3xl font-bold break-words",
-                          b.amount > 0 ? "text-primary" : "text-destructive",
+                          b.amount > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
                         )}
                       >
                         {b.amount > 0
@@ -503,7 +503,7 @@ function FriendBalanceRow({
                   key={b.currency}
                   className={cn(
                     "text-sm font-medium",
-                    b.amount > 0 ? "text-primary" : "text-destructive",
+                    b.amount > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
                   )}
                 >
                   {b.amount > 0
@@ -605,11 +605,11 @@ function ExpenseRow({
                   ? `+${formatCurrency(owedToMe, expense.currency)}`
                   : `-${formatCurrency(iOwe, expense.currency)}`}
               </p>
-              <p className="text-xs text-primary">settled up</p>
+              <p className="text-xs text-muted-foreground">settled up</p>
             </>
           ) : owedToMe > 0 ? (
             <>
-              <p className="font-semibold text-primary">
+              <p className="font-semibold text-emerald-600 dark:text-emerald-400">
                 +{formatCurrency(owedToMe, expense.currency)}
               </p>
               <p className="text-xs text-muted-foreground">you lent</p>

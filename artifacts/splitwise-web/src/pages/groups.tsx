@@ -232,7 +232,7 @@ export function GroupsPage() {
                               <p className="text-sm text-muted-foreground mb-1">Your balance</p>
                               <p className={cn(
                                 "font-bold text-lg",
-                                group.myNetBalance > 0 ? "text-primary" : group.myNetBalance < 0 ? "text-destructive" : "text-muted-foreground"
+                                group.myNetBalance > 0 ? "text-emerald-600 dark:text-emerald-400" : group.myNetBalance < 0 ? "text-destructive" : "text-muted-foreground"
                               )}>
                                 {group.myNetBalance > 0 ? "+" : ""}{formatCurrency(group.myNetBalance, group.currency)}
                               </p>
@@ -279,7 +279,7 @@ export function GroupsPage() {
                             <div className="text-right shrink-0">
                               <p className={cn(
                                 "font-semibold",
-                                group.myNetBalance > 0 ? "text-primary" : group.myNetBalance < 0 ? "text-destructive" : "text-muted-foreground"
+                                group.myNetBalance > 0 ? "text-emerald-600 dark:text-emerald-400" : group.myNetBalance < 0 ? "text-destructive" : "text-muted-foreground"
                               )}>
                                 {group.myNetBalance > 0 ? "+" : ""}{formatCurrency(group.myNetBalance, group.currency)}
                               </p>
