@@ -1,16 +1,19 @@
-import { Bell, Check } from "lucide-react";
+import { Bell, Check, Trash2 } from "lucide-react";
 import { useLocation } from "wouter";
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   useListNotifications,
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
+  customFetch,
   type Notification,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+
+const PAGE_SIZE = 10;
 
 function timeAgo(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();
@@ -37,17 +40,31 @@ function targetPath(n: Notification): string | null {
 
 export function NotificationsBell({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [, navigate] = useLocation();
   const qc = useQueryClient();
   const { data } = useListNotifications(
-    { limit: 30 },
+    { limit: 100 },
     { query: { refetchInterval: 20000, refetchOnWindowFocus: true } },
   );
   const markRead = useMarkNotificationRead();
   const markAll = useMarkAllNotificationsRead();
 
+  const deleteNotif = useMutation({
+    mutationFn: (id: string) =>
+      customFetch<void>(`/api/notifications/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      qc.invalidateQueries({
+        predicate: (q) =>
+          Array.isArray(q.queryKey) && q.queryKey[0] === "/api/notifications",
+      });
+    },
+  });
+
   const list = data?.notifications ?? [];
   const unread = data?.unreadCount ?? 0;
+  const visible = list.slice(0, visibleCount);
+  const hasMore = list.length > visibleCount;
 
   const refetch = () =>
     qc.invalidateQueries({
@@ -80,8 +97,13 @@ export function NotificationsBell({ className }: { className?: string }) {
     }
   };
 
+  const handleDelete = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    deleteNotif.mutate(id);
+  };
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) setVisibleCount(PAGE_SIZE); }}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -120,39 +142,59 @@ export function NotificationsBell({ className }: { className?: string }) {
               You're all caught up.
             </div>
           ) : (
-            <ul className="divide-y">
-              {list.map((n) => (
-                <li key={n.id}>
-                  <button
-                    type="button"
-                    onClick={() => handleClick(n)}
-                    className={cn(
-                      "w-full text-left px-4 py-3 hover:bg-accent transition-colors flex gap-3",
-                      !n.readAt && "bg-primary/5",
-                    )}
-                  >
-                    <span
+            <>
+              <ul className="divide-y">
+                {visible.map((n) => (
+                  <li key={n.id} className="group relative">
+                    <button
+                      type="button"
+                      onClick={() => handleClick(n)}
                       className={cn(
-                        "mt-1.5 w-2 h-2 rounded-full shrink-0",
-                        n.readAt ? "bg-transparent" : "bg-primary",
+                        "w-full text-left px-4 py-3 hover:bg-accent transition-colors flex gap-3 pr-10",
+                        !n.readAt && "bg-primary/5",
                       )}
-                      aria-hidden
-                    />
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-medium truncate">
-                        {n.title}
+                    >
+                      <span
+                        className={cn(
+                          "mt-1.5 w-2 h-2 rounded-full shrink-0",
+                          n.readAt ? "bg-transparent" : "bg-primary",
+                        )}
+                        aria-hidden
+                      />
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-sm font-medium truncate">
+                          {n.title}
+                        </span>
+                        <span className="block text-xs text-muted-foreground line-clamp-2">
+                          {n.body}
+                        </span>
+                        <span className="block text-[10px] text-muted-foreground mt-1">
+                          {timeAgo(n.createdAt)}
+                        </span>
                       </span>
-                      <span className="block text-xs text-muted-foreground line-clamp-2">
-                        {n.body}
-                      </span>
-                      <span className="block text-[10px] text-muted-foreground mt-1">
-                        {timeAgo(n.createdAt)}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => handleDelete(e, n.id)}
+                      disabled={deleteNotif.isPending}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
+                      aria-label="Delete notification"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {hasMore && (
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                  className="w-full py-2.5 text-xs text-center text-primary hover:underline border-t"
+                >
+                  Show more ({list.length - visibleCount} remaining)
+                </button>
+              )}
+            </>
           )}
         </div>
       </PopoverContent>

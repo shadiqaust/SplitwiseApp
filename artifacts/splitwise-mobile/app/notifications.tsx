@@ -6,15 +6,17 @@ import {
   Pressable,
   FlatList,
   RefreshControl,
+  Alert,
 } from "react-native";
 import { Stack, useRouter } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   useListNotifications,
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
   type Notification,
 } from "@workspace/api-client-react";
+import { Feather } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
 import {
   getPushStatus,
@@ -23,6 +25,9 @@ import {
   type PushStatus,
 } from "@/lib/push";
 import { useAuth } from "@/lib/auth";
+import { authFetch } from "@/lib/api";
+
+const PAGE_SIZE = 10;
 
 function timeAgo(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();
@@ -76,11 +81,12 @@ export default function NotificationsScreen() {
   const colors = useColors();
   const router = useRouter();
   const qc = useQueryClient();
-  const { data, isFetching, refetch } = useListNotifications({ limit: 50 });
+  const { data, isFetching, refetch } = useListNotifications({ limit: 100 });
   const markRead = useMarkNotificationRead();
   const markAll = useMarkAllNotificationsRead();
   const { isSignedIn } = useAuth();
   const [pushStatus, setPushStatus] = useState<PushStatus>(() => getPushStatus());
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   useEffect(() => subscribePushStatus(setPushStatus), []);
 
   const apiBaseUrl =
@@ -88,6 +94,18 @@ export default function NotificationsScreen() {
   const retryRegister = () => {
     if (apiBaseUrl) void registerForPushNotificationsAsync(apiBaseUrl);
   };
+
+  const invalidate = () =>
+    qc.invalidateQueries({
+      predicate: (q) =>
+        Array.isArray(q.queryKey) && q.queryKey[0] === "/api/notifications",
+    });
+
+  const deleteNotif = useMutation({
+    mutationFn: (id: string) =>
+      authFetch(`/api/notifications/${id}`, { method: "DELETE" }),
+    onSuccess: () => invalidate(),
+  });
 
   const lbl = statusLabel(pushStatus.code);
   const toneColor =
@@ -99,14 +117,10 @@ export default function NotificationsScreen() {
       ? "#dc2626"
       : colors.mutedForeground;
 
-  const list = data?.notifications ?? [];
+  const allList = data?.notifications ?? [];
+  const list = allList.slice(0, visibleCount);
   const unread = data?.unreadCount ?? 0;
-
-  const invalidate = () =>
-    qc.invalidateQueries({
-      predicate: (q) =>
-        Array.isArray(q.queryKey) && q.queryKey[0] === "/api/notifications",
-    });
+  const hasMore = allList.length > visibleCount;
 
   const onPressItem = async (n: Notification) => {
     if (!n.readAt) {
@@ -128,6 +142,17 @@ export default function NotificationsScreen() {
     } catch {
       // best-effort
     }
+  };
+
+  const onDelete = (n: Notification) => {
+    Alert.alert("Delete notification", "Remove this notification?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => deleteNotif.mutate(n.id),
+      },
+    ]);
   };
 
   return (
@@ -176,13 +201,25 @@ export default function NotificationsScreen() {
           data={list}
           keyExtractor={(n) => n.id}
           refreshControl={
-            <RefreshControl refreshing={isFetching} onRefresh={() => refetch()} />
+            <RefreshControl refreshing={isFetching} onRefresh={() => { setVisibleCount(PAGE_SIZE); refetch(); }} />
           }
           contentContainerStyle={list.length === 0 ? styles.emptyContainer : undefined}
           ListEmptyComponent={
             <Text style={[styles.empty, { color: colors.mutedForeground }]}>
               You're all caught up.
             </Text>
+          }
+          ListFooterComponent={
+            hasMore ? (
+              <Pressable
+                onPress={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                style={[styles.showMoreBtn, { borderTopColor: colors.border }]}
+              >
+                <Text style={[styles.showMoreText, { color: colors.primary }]}>
+                  Show more ({allList.length - visibleCount} remaining)
+                </Text>
+              </Pressable>
+            ) : null
           }
           renderItem={({ item }) => (
             <Pressable
@@ -221,6 +258,13 @@ export default function NotificationsScreen() {
                   {timeAgo(item.createdAt)}
                 </Text>
               </View>
+              <Pressable
+                onPress={() => onDelete(item)}
+                hitSlop={8}
+                style={styles.deleteBtn}
+              >
+                <Feather name="trash-2" size={16} color={colors.mutedForeground} />
+              </Pressable>
             </Pressable>
           )}
         />
@@ -239,11 +283,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 10,
+    alignItems: "center",
   },
-  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 7 },
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 0, flexShrink: 0 },
   title: { fontFamily: "Inter_600SemiBold", fontSize: 14 },
   body: { fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 2 },
   time: { fontFamily: "Inter_400Regular", fontSize: 10, marginTop: 4 },
+  deleteBtn: { padding: 6 },
+  showMoreBtn: {
+    paddingVertical: 14,
+    alignItems: "center",
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  showMoreText: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
   statusCard: {
     flexDirection: "row",
     alignItems: "center",
