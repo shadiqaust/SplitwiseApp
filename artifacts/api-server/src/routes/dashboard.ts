@@ -40,19 +40,25 @@ router.get("/dashboard/summary", requireAuth, async (req, res): Promise<void> =>
 
     let groupOwed = 0;
     let groupIOwe = 0;
+    const byCurrencyGroup = new Map<string, number>();
+    const bumpGroup = (cur: string, delta: number) =>
+      byCurrencyGroup.set(cur, (byCurrencyGroup.get(cur) ?? 0) + delta);
 
     for (const expense of expenses) {
+      const cur = expense.currency || "USD";
       const splits = await db.select().from(expenseSplitsTable).where(eq(expenseSplitsTable.expenseId, expense.id));
       if (expense.paidByUserId === userId) {
         for (const split of splits) {
           if (split.userId !== userId) {
             groupOwed += parseFloat(split.amount);
+            bumpGroup(cur, parseFloat(split.amount));
           }
         }
       } else {
         const mySplit = splits.find(s => s.userId === userId);
         if (mySplit) {
           groupIOwe += parseFloat(mySplit.amount);
+          bumpGroup(cur, -parseFloat(mySplit.amount));
         }
       }
     }
@@ -63,8 +69,8 @@ router.get("/dashboard/summary", requireAuth, async (req, res): Promise<void> =>
     const sentPayments = await db.select().from(paymentsTable)
       .where(and(eq(paymentsTable.groupId, group.id), eq(paymentsTable.fromUserId, userId), isNull(paymentsTable.deletedAt)));
 
-    for (const p of receivedPayments) groupOwed -= parseFloat(p.amount);
-    for (const p of sentPayments) groupIOwe -= parseFloat(p.amount);
+    for (const p of receivedPayments) { groupOwed -= parseFloat(p.amount); bumpGroup(p.currency || "USD", -parseFloat(p.amount)); }
+    for (const p of sentPayments) { groupIOwe -= parseFloat(p.amount); bumpGroup(p.currency || "USD", parseFloat(p.amount)); }
 
     const groupNet = groupOwed - groupIOwe;
     if (groupNet > 0) totalOwed += groupNet;
@@ -72,12 +78,18 @@ router.get("/dashboard/summary", requireAuth, async (req, res): Promise<void> =>
     if (groupNet > 0) bumpCurrency(group.currency, groupNet, 0);
     else if (groupNet < 0) bumpCurrency(group.currency, 0, -groupNet);
 
+    const groupBalances = Array.from(byCurrencyGroup.entries())
+      .map(([currency, amount]) => ({ currency, amount: Math.round(amount * 100) / 100 }))
+      .filter(b => Math.abs(b.amount) > 0.005)
+      .sort((a, b) => a.currency.localeCompare(b.currency));
+
     return {
       groupId: group.id,
       groupName: group.name,
       avatarUrl: group.avatarUrl ?? null,
       currency: group.currency,
       myNetBalance: Math.round(groupNet * 100) / 100,
+      balances: groupBalances,
     };
   }));
 

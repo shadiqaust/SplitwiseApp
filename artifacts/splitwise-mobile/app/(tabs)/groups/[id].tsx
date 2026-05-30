@@ -847,7 +847,7 @@ export default function GroupDetailScreen() {
                         {b.toUserId === myUserId ? "you" : b.toUser.name}
                       </Text>
                     </Text>
-                    <Text style={[styles.balanceAmount, { color: colors.negative }]}>
+                    <Text style={[styles.balanceAmount, { color: b.toUserId === myUserId ? colors.positive : colors.negative }]}>
                       {formatCurrency(b.amount, bg.currency)}
                     </Text>
                   </Card>

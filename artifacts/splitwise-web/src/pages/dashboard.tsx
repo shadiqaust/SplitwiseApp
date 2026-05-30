@@ -52,6 +52,7 @@ export function DashboardPage() {
       isVirtual: false,
       avatarUrl: g.avatarUrl ?? null,
       currency: g.currency,
+      balances: g.balances ?? [],
     }));
     return [virtualRow, ...real];
   }, [summary, myCurrency]);
@@ -216,15 +217,10 @@ export function DashboardPage() {
                   className="max-h-96 overflow-y-auto pr-1 -mr-1 space-y-2"
                 >
                   {visibleGroups.map((group) => {
-                    // For the virtual non-group row use per-currency balances;
-                    // for real groups use the single-currency balance.
                     const activeBalances = (group.balances ?? []).filter(
                       (b) => Math.abs(b.amount) > 0.01,
                     );
-                    const isMultiCurrency = activeBalances.length > 0;
-                    const settled = isMultiCurrency
-                      ? activeBalances.length === 0
-                      : Math.abs(group.balance) < 0.01;
+                    const settled = activeBalances.length === 0;
                     return (
                       <Link key={group.href} href={group.href}>
                         <Card className="hover:bg-muted/50 transition-colors cursor-pointer">
@@ -248,60 +244,30 @@ export function DashboardPage() {
                             )}
                             <div className="flex-1 min-w-0">
                               <p className="font-semibold truncate">{group.name}</p>
-                              {isMultiCurrency ? (
-                                <div className="flex flex-wrap gap-x-2 gap-y-0.5">
-                                  {activeBalances.map((b) => (
-                                    <span
-                                      key={b.currency}
-                                      className={cn(
-                                        "text-xs",
-                                        b.amount > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
-                                      )}
-                                    >
-                                      {b.amount > 0 ? "+" : "-"}{formatCurrency(Math.abs(b.amount), b.currency)}
-                                    </span>
-                                  ))}
-                                </div>
-                              ) : settled ? (
+                              {settled && (
                                 <p className="text-xs text-muted-foreground">All settled up</p>
-                              ) : (
-                                <p
-                                  className={cn(
-                                    "text-xs",
-                                    group.balance > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
-                                  )}
-                                >
-                                  {group.balance > 0
-                                    ? `you are owed ${formatCurrency(group.balance, group.currency)}`
-                                    : `you owe ${formatCurrency(Math.abs(group.balance), group.currency)}`}
-                                </p>
                               )}
                             </div>
                             <div className="shrink-0 text-right">
-                              {isMultiCurrency ? (
+                              {!settled && (
                                 <div className="flex flex-col items-end gap-0.5">
                                   {activeBalances.map((b) => (
-                                    <span
-                                      key={b.currency}
-                                      className={cn(
-                                        "text-sm font-semibold",
-                                        b.amount > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
-                                      )}
-                                    >
-                                      {b.amount > 0 ? "+" : ""}{formatCurrency(b.amount, b.currency)}
-                                    </span>
+                                    <div key={b.currency} className="flex flex-col items-end">
+                                      <span
+                                        className={cn(
+                                          "text-sm font-semibold whitespace-nowrap",
+                                          b.amount > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
+                                        )}
+                                      >
+                                        {b.amount > 0 ? "+" : ""}{formatCurrency(b.amount, b.currency)}
+                                      </span>
+                                      <span className="text-xs text-muted-foreground">
+                                        {b.amount > 0 ? "you are owed" : "you owe"}
+                                      </span>
+                                    </div>
                                   ))}
                                 </div>
-                              ) : !settled ? (
-                                <span
-                                  className={cn(
-                                    "text-sm font-semibold whitespace-nowrap",
-                                    group.balance > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
-                                  )}
-                                >
-                                  {group.balance > 0 ? "+" : ""}{formatCurrency(group.balance, group.currency)}
-                                </span>
-                              ) : null}
+                              )}
                             </div>
                             <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                           </CardContent>

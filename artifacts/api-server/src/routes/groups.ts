@@ -120,6 +120,42 @@ async function computeMyNetBalance(groupId: string, userId: string): Promise<num
   return Math.round(net * 100) / 100;
 }
 
+async function computeMyNetBalanceByCurrency(groupId: string, userId: string): Promise<{ currency: string; amount: number }[]> {
+  const expenses = await db
+    .select({ id: expensesTable.id, paidByUserId: expensesTable.paidByUserId, currency: expensesTable.currency })
+    .from(expensesTable)
+    .where(and(eq(expensesTable.groupId, groupId), isNull(expensesTable.deletedAt)));
+
+  const byCurrency = new Map<string, number>();
+  const bump = (cur: string, delta: number) => byCurrency.set(cur, (byCurrency.get(cur) ?? 0) + delta);
+
+  for (const expense of expenses) {
+    const cur = expense.currency || "USD";
+    const splits = await db.select().from(expenseSplitsTable).where(eq(expenseSplitsTable.expenseId, expense.id));
+    if (expense.paidByUserId === userId) {
+      for (const split of splits) {
+        if (split.userId !== userId) bump(cur, parseFloat(split.amount));
+      }
+    } else {
+      const mySplit = splits.find((s) => s.userId === userId);
+      if (mySplit) bump(cur, -parseFloat(mySplit.amount));
+    }
+  }
+
+  const received = await db.select().from(paymentsTable)
+    .where(and(eq(paymentsTable.groupId, groupId), eq(paymentsTable.toUserId, userId), isNull(paymentsTable.deletedAt)));
+  const sent = await db.select().from(paymentsTable)
+    .where(and(eq(paymentsTable.groupId, groupId), eq(paymentsTable.fromUserId, userId), isNull(paymentsTable.deletedAt)));
+
+  for (const p of received) bump(p.currency || "USD", -parseFloat(p.amount));
+  for (const p of sent) bump(p.currency || "USD", parseFloat(p.amount));
+
+  return Array.from(byCurrency.entries())
+    .map(([currency, amount]) => ({ currency, amount: Math.round(amount * 100) / 100 }))
+    .filter((b) => Math.abs(b.amount) > 0.005)
+    .sort((a, b) => a.currency.localeCompare(b.currency));
+}
+
 router.get("/groups", requireAuth, async (req, res): Promise<void> => {
   const memberships = await db
     .select()
@@ -145,10 +181,12 @@ router.get("/groups", requireAuth, async (req, res): Promise<void> => {
         and(eq(groupMembersTable.groupId, group.id), isNull(groupMembersTable.deletedAt)),
       );
       const myNetBalance = await computeMyNetBalance(group.id, req.dbUserId!);
+      const balances = await computeMyNetBalanceByCurrency(group.id, req.dbUserId!);
       return {
         ...group,
         memberCount,
         myNetBalance,
+        balances,
         createdAt: group.createdAt.toISOString(),
       };
     }),

@@ -494,26 +494,27 @@ function FriendBalanceRow({
         </Avatar>
         <div className="flex-1 min-w-0">
           <p className="font-semibold truncate">{friend.name}</p>
-          {settled ? (
-            <p className="text-sm text-muted-foreground">All settled up</p>
-          ) : (
-            <div className="flex flex-wrap gap-x-2 gap-y-0.5 mt-0.5">
-              {activeBalances.map((b) => (
+          {settled && <p className="text-xs text-muted-foreground">All settled up</p>}
+        </div>
+        {!settled && (
+          <div className="flex flex-col items-end gap-0.5 shrink-0">
+            {activeBalances.map((b) => (
+              <div key={b.currency} className="flex flex-col items-end">
                 <span
-                  key={b.currency}
                   className={cn(
-                    "text-sm font-medium",
+                    "text-sm font-semibold whitespace-nowrap",
                     b.amount > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
                   )}
                 >
-                  {b.amount > 0
-                    ? `owes you ${formatCurrency(b.amount, b.currency)}`
-                    : `you owe ${formatCurrency(Math.abs(b.amount), b.currency)}`}
+                  {b.amount > 0 ? "+" : ""}{formatCurrency(b.amount, b.currency)}
                 </span>
-              ))}
-            </div>
-          )}
-        </div>
+                <span className="text-xs text-muted-foreground">
+                  {b.amount > 0 ? "owes you" : "you owe"}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
         {!settled && (
           <Button
             size="sm"

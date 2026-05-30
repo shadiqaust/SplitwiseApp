@@ -93,33 +93,23 @@ function GroupListRow({
             {g.createdAt ? ` · Created ${formatDate(g.createdAt)}` : ""}
           </Text>
         </View>
-        <View style={{ alignItems: "flex-end" }}>
-          <Text
-            style={[
-              styles.balance,
-              {
-                color:
-                  g.myNetBalance > 0
-                    ? colors.positive
-                    : g.myNetBalance < 0
-                      ? colors.negative
-                      : colors.mutedForeground,
-              },
-            ]}
-          >
-            {g.myNetBalance > 0
-              ? `+${formatCurrency(g.myNetBalance, g.currency)}`
-              : g.myNetBalance < 0
-                ? `-${formatCurrency(Math.abs(g.myNetBalance), g.currency)}`
-                : formatCurrency(0, g.currency)}
-          </Text>
-          <Text style={[styles.balanceSub, { color: colors.mutedForeground }]}>
-            {g.myNetBalance > 0
-              ? "you are owed"
-              : g.myNetBalance < 0
-                ? "you owe"
-                : "settled up"}
-          </Text>
+        <View style={{ alignItems: "flex-end", gap: 4 }}>
+          {(() => {
+            const active = (g.balances ?? []).filter(b => Math.abs(b.amount) > 0.01);
+            if (active.length === 0) {
+              return <Text style={[styles.balanceSub, { color: colors.mutedForeground }]}>settled up</Text>;
+            }
+            return active.map(b => (
+              <View key={b.currency} style={{ alignItems: "flex-end" }}>
+                <Text style={[styles.balance, { color: b.amount > 0 ? colors.positive : colors.negative }]}>
+                  {b.amount > 0 ? "+" : ""}{formatCurrency(b.amount, b.currency)}
+                </Text>
+                <Text style={[styles.balanceSub, { color: colors.mutedForeground }]}>
+                  {b.amount > 0 ? "you are owed" : "you owe"}
+                </Text>
+              </View>
+            ));
+          })()}
         </View>
       </Card>
     </Pressable>

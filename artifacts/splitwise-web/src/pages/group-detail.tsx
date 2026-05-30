@@ -1997,7 +1997,10 @@ export function GroupDetailPage() {
                             {b.toUserId === myUserId ? "you" : b.toUser.name}
                           </span>
                         </p>
-                        <div className="text-destructive font-medium">
+                        <div className={cn(
+                          "font-medium",
+                          b.toUserId === myUserId ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
+                        )}>
                           {formatCurrency(b.amount, bg.currency)}
                         </div>
                       </CardContent>

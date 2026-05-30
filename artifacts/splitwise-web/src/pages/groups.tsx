@@ -229,13 +229,23 @@ export function GroupsPage() {
                               )}
                             </div>
                             <div className="mt-4 pt-4 border-t">
-                              <p className="text-sm text-muted-foreground mb-1">Your balance</p>
-                              <p className={cn(
-                                "font-bold text-lg",
-                                group.myNetBalance > 0 ? "text-emerald-600 dark:text-emerald-400" : group.myNetBalance < 0 ? "text-destructive" : "text-muted-foreground"
-                              )}>
-                                {group.myNetBalance > 0 ? "+" : ""}{formatCurrency(group.myNetBalance, group.currency)}
-                              </p>
+                              {(() => {
+                                const active = (group.balances ?? []).filter(b => Math.abs(b.amount) > 0.01);
+                                return active.length === 0 ? (
+                                  <p className="text-sm text-muted-foreground">All settled up</p>
+                                ) : (
+                                  <div className="flex flex-col gap-1">
+                                    {active.map(b => (
+                                      <div key={b.currency}>
+                                        <p className={cn("font-bold text-lg", b.amount > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive")}>
+                                          {b.amount > 0 ? "+" : ""}{formatCurrency(b.amount, b.currency)}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">{b.amount > 0 ? "you are owed" : "you owe"}</p>
+                                      </div>
+                                    ))}
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </CardContent>
                         </Card>
@@ -277,19 +287,23 @@ export function GroupsPage() {
                               </p>
                             </div>
                             <div className="text-right shrink-0">
-                              <p className={cn(
-                                "font-semibold",
-                                group.myNetBalance > 0 ? "text-emerald-600 dark:text-emerald-400" : group.myNetBalance < 0 ? "text-destructive" : "text-muted-foreground"
-                              )}>
-                                {group.myNetBalance > 0 ? "+" : ""}{formatCurrency(group.myNetBalance, group.currency)}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                {group.myNetBalance > 0
-                                  ? "you are owed"
-                                  : group.myNetBalance < 0
-                                    ? "you owe"
-                                    : "settled"}
-                              </p>
+                              {(() => {
+                                const active = (group.balances ?? []).filter(b => Math.abs(b.amount) > 0.01);
+                                return active.length === 0 ? (
+                                  <p className="text-xs text-muted-foreground">settled up</p>
+                                ) : (
+                                  <div className="flex flex-col items-end gap-1">
+                                    {active.map(b => (
+                                      <div key={b.currency} className="flex flex-col items-end">
+                                        <span className={cn("font-semibold", b.amount > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive")}>
+                                          {b.amount > 0 ? "+" : ""}{formatCurrency(b.amount, b.currency)}
+                                        </span>
+                                        <span className="text-xs text-muted-foreground">{b.amount > 0 ? "you are owed" : "you owe"}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                );
+                              })()}
                             </div>
                             <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
                           </CardContent>

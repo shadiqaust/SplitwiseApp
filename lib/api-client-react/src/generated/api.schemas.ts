@@ -76,6 +76,8 @@ export type GroupWithBalance = Group & {
   memberCount: number;
   /** Positive means others owe me, negative means I owe others */
   myNetBalance: number;
+  /** Per-currency breakdown. Positive = others owe me, negative = I owe others. */
+  balances: { currency: string; amount: number }[];
 };
 
 export interface GroupMember {
@@ -294,6 +296,8 @@ export interface GroupBalanceSummary {
   avatarUrl?: string | null;
   currency?: string;
   myNetBalance: number;
+  /** Per-currency breakdown. Positive = others owe me, negative = I owe others. */
+  balances: { currency: string; amount: number }[];
 }
 
 export interface CurrencyTotal {
