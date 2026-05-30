@@ -1575,10 +1575,14 @@ export function GroupDetailPage() {
   const [profileMember, setProfileMember] = useState<ProfileMember | null>(null);
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
 
-  const totalGroupSpend = useMemo(
-    () => (expenses.data ?? []).reduce((sum, e) => sum + e.totalAmount, 0),
-    [expenses.data],
-  );
+  const totalSpendByCurrency = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of (expenses.data ?? [])) {
+      const cur = e.currency || groupCurrency;
+      map.set(cur, (map.get(cur) ?? 0) + e.totalAmount);
+    }
+    return Array.from(map.entries()).map(([currency, amount]) => ({ currency, amount }));
+  }, [expenses.data, groupCurrency]);
 
   const combined = useMemo(() => {
     const e = (expenses.data ?? []).map((x) => ({
@@ -1776,7 +1780,14 @@ export function GroupDetailPage() {
         <Card>
           <CardContent className="py-4 flex items-center justify-between">
             <span className="text-sm text-muted-foreground">Total group spend</span>
-            <span className="text-lg font-bold">{formatCurrency(totalGroupSpend, groupCurrency)}</span>
+            <div className="flex flex-col items-end">
+              {totalSpendByCurrency.length === 0
+                ? <span className="text-lg font-bold">{formatCurrency(0, groupCurrency)}</span>
+                : totalSpendByCurrency.map(t => (
+                    <span key={t.currency} className="text-lg font-bold">{formatCurrency(t.amount, t.currency)}</span>
+                  ))
+              }
+            </div>
           </CardContent>
         </Card>
 
@@ -1902,7 +1913,7 @@ export function GroupDetailPage() {
                           </p>
                           <p className="text-xs text-muted-foreground">
                             {youPaid ? "You" : e.paidByUser.name} paid{" "}
-                            {formatCurrency(e.totalAmount, groupCurrency)} ·{" "}
+                            {formatCurrency(e.totalAmount, e.currency || groupCurrency)} ·{" "}
                             {e.category ?? "General"} ·{" "}
                             {formatDate(e.date)}
                           </p>
@@ -1918,10 +1929,10 @@ export function GroupDetailPage() {
                           )}
                         >
                           {lentOrBorrowed > 0
-                            ? `+${formatCurrency(lentOrBorrowed, groupCurrency)}`
+                            ? `+${formatCurrency(lentOrBorrowed, e.currency || groupCurrency)}`
                             : lentOrBorrowed < 0
-                              ? `-${formatCurrency(Math.abs(lentOrBorrowed), groupCurrency)}`
-                              : formatCurrency(0, groupCurrency)}
+                              ? `-${formatCurrency(Math.abs(lentOrBorrowed), e.currency || groupCurrency)}`
+                              : formatCurrency(0, e.currency || groupCurrency)}
                         </div>
                       </CardContent>
                     </Card>

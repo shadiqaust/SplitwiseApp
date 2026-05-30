@@ -322,10 +322,14 @@ export default function GroupDetailScreen() {
 
   const myUserId = me.data?.id;
 
-  const totalGroupSpend = useMemo(
-    () => (expenses.data ?? []).reduce((sum, e) => sum + e.totalAmount, 0),
-    [expenses.data],
-  );
+  const totalSpendByCurrency = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of (expenses.data ?? [])) {
+      const cur = e.currency || groupCurrency;
+      map.set(cur, (map.get(cur) ?? 0) + e.totalAmount);
+    }
+    return Array.from(map.entries()).map(([currency, amount]) => ({ currency, amount }));
+  }, [expenses.data, groupCurrency]);
 
   const combined = useMemo(
     () =>
@@ -625,7 +629,14 @@ export default function GroupDetailScreen() {
 
           <View style={[styles.spendRow, { borderTopColor: colors.border }]}>
             <Text style={[styles.spendLabel, { color: colors.mutedForeground }]}>Total group spend</Text>
-            <Text style={[styles.spendValue, { color: colors.foreground }]}>{formatCurrency(totalGroupSpend, groupCurrency)}</Text>
+            <View style={{ alignItems: "flex-end" }}>
+              {totalSpendByCurrency.length === 0
+                ? <Text style={[styles.spendValue, { color: colors.foreground }]}>{formatCurrency(0, groupCurrency)}</Text>
+                : totalSpendByCurrency.map(t => (
+                    <Text key={t.currency} style={[styles.spendValue, { color: colors.foreground }]}>{formatCurrency(t.amount, t.currency)}</Text>
+                  ))
+              }
+            </View>
           </View>
         </Card>
 
@@ -762,7 +773,7 @@ export default function GroupDetailScreen() {
                           {e.description}
                         </Text>
                         <Text style={[styles.activitySub, { color: colors.mutedForeground }]}>
-                          {youPaid ? "You" : e.paidByUser.name} paid {formatCurrency(e.totalAmount, groupCurrency)} · {e.category ?? "General"} · {formatDate(e.date)}
+                          {youPaid ? "You" : e.paidByUser.name} paid {formatCurrency(e.totalAmount, e.currency || groupCurrency)} · {e.category ?? "General"} · {formatDate(e.date)}
                         </Text>
                       </View>
                       <Text
@@ -772,10 +783,10 @@ export default function GroupDetailScreen() {
                         ]}
                       >
                         {lentOrBorrowed > 0
-                          ? `+${formatCurrency(lentOrBorrowed, groupCurrency)}`
+                          ? `+${formatCurrency(lentOrBorrowed, e.currency || groupCurrency)}`
                           : lentOrBorrowed < 0
-                            ? `-${formatCurrency(Math.abs(lentOrBorrowed), groupCurrency)}`
-                            : formatCurrency(0, groupCurrency)}
+                            ? `-${formatCurrency(Math.abs(lentOrBorrowed), e.currency || groupCurrency)}`
+                            : formatCurrency(0, e.currency || groupCurrency)}
                       </Text>
                     </Card>
                     </Pressable>
