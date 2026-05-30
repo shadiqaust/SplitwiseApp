@@ -255,24 +255,53 @@ router.get(
       const builtPayments = await Promise.all(payments.map(buildPayment));
       let myNet = 0;
       const friendNetsObj: Record<string, number> = {};
+      const friendByCur0 = new Map<string, Map<string, number>>();
+      const totalsByCur0 = new Map<string, number>();
       for (const p of builtPayments) {
+        const cur = p.currency || "USD";
         if (p.fromUserId === me) {
           myNet += p.amount;
           friendNetsObj[p.toUserId] = (friendNetsObj[p.toUserId] ?? 0) + p.amount;
+          if (!friendByCur0.has(p.toUserId)) friendByCur0.set(p.toUserId, new Map());
+          const m = friendByCur0.get(p.toUserId)!;
+          m.set(cur, (m.get(cur) ?? 0) + p.amount);
+          totalsByCur0.set(cur, (totalsByCur0.get(cur) ?? 0) + p.amount);
         } else {
           myNet -= p.amount;
           friendNetsObj[p.fromUserId] = (friendNetsObj[p.fromUserId] ?? 0) - p.amount;
+          if (!friendByCur0.has(p.fromUserId)) friendByCur0.set(p.fromUserId, new Map());
+          const m = friendByCur0.get(p.fromUserId)!;
+          m.set(cur, (m.get(cur) ?? 0) - p.amount);
+          totalsByCur0.set(cur, (totalsByCur0.get(cur) ?? 0) - p.amount);
         }
       }
       for (const k of Object.keys(friendNetsObj)) {
         friendNetsObj[k] = Math.round(friendNetsObj[k] * 100) / 100;
       }
+      const fbc0: Record<string, { currency: string; amount: number }[]> = {};
+      for (const [fid, cm] of friendByCur0) {
+        const arr: { currency: string; amount: number }[] = [];
+        for (const [cur, amt] of cm) {
+          const r = Math.round(amt * 100) / 100;
+          if (Math.abs(r) > 0.001) arr.push({ currency: cur, amount: r });
+        }
+        arr.sort((a, b) => a.currency.localeCompare(b.currency));
+        fbc0[fid] = arr;
+      }
+      const tbc0: { currency: string; amount: number }[] = [];
+      for (const [cur, amt] of totalsByCur0) {
+        const r = Math.round(amt * 100) / 100;
+        if (Math.abs(r) > 0.001) tbc0.push({ currency: cur, amount: r });
+      }
+      tbc0.sort((a, b) => a.currency.localeCompare(b.currency));
       res.json({
         myNetBalance: Math.round(myNet * 100) / 100,
         count: 0,
         expenses: [],
         payments: builtPayments,
         friendNets: friendNetsObj,
+        friendNetsByCurrency: fbc0,
+        totalsByCurrency: tbc0,
       });
       return;
     }
@@ -296,19 +325,27 @@ router.get(
 
     // Per-friend net for non-group activity. Positive = friend owes me.
     const friendNets = new Map<string, number>();
+    const friendByCurrency = new Map<string, Map<string, number>>();
     const bump = (friendId: string, delta: number) => {
       friendNets.set(friendId, (friendNets.get(friendId) ?? 0) + delta);
+    };
+    const bumpCur = (friendId: string, currency: string, delta: number) => {
+      if (!friendByCurrency.has(friendId)) friendByCurrency.set(friendId, new Map());
+      const m = friendByCurrency.get(friendId)!;
+      m.set(currency, (m.get(currency) ?? 0) + delta);
     };
 
     let myNet = 0;
     for (const e of expenses) {
       const splits = splitsByExpense.get(e.id) ?? [];
+      const cur = e.currency || "USD";
       if (e.paidByUserId === me) {
         for (const s of splits) {
           if (s.userId !== me) {
             const v = parseFloat(s.amount);
             myNet += v;
             bump(s.userId, v);
+            bumpCur(s.userId, cur, v);
           }
         }
       } else {
@@ -317,6 +354,7 @@ router.get(
           const v = parseFloat(mine.amount);
           myNet -= v;
           bump(e.paidByUserId, -v);
+          bumpCur(e.paidByUserId, cur, -v);
         }
       }
     }
@@ -338,14 +376,17 @@ router.get(
       .orderBy(desc(paymentsTable.date), desc(paymentsTable.createdAt));
     for (const p of nonGroupPayments) {
       const amt = parseFloat(p.amount);
+      const cur = p.currency || "USD";
       if (p.fromUserId === me) {
         // I paid friend → reduces what I owe → my net goes up.
         myNet += amt;
         bump(p.toUserId, amt);
+        bumpCur(p.toUserId, cur, amt);
       } else {
         // Friend paid me → reduces what friend owes me → my net goes down.
         myNet -= amt;
         bump(p.fromUserId, -amt);
+        bumpCur(p.fromUserId, cur, -amt);
       }
     }
 
@@ -355,6 +396,50 @@ router.get(
     for (const [k, v] of friendNets) {
       friendNetsObj[k] = Math.round(v * 100) / 100;
     }
+    const friendNetsByCurrency: Record<string, { currency: string; amount: number }[]> = {};
+    for (const [friendId, currMap] of friendByCurrency) {
+      const arr: { currency: string; amount: number }[] = [];
+      for (const [cur, amt] of currMap) {
+        const rounded = Math.round(amt * 100) / 100;
+        if (Math.abs(rounded) > 0.001) arr.push({ currency: cur, amount: rounded });
+      }
+      arr.sort((a, b) => a.currency.localeCompare(b.currency));
+      friendNetsByCurrency[friendId] = arr;
+    }
+
+    // Aggregate my overall balance per currency.
+    const totalCurMap = new Map<string, number>();
+    for (const e of expenses) {
+      const cur = e.currency || "USD";
+      const splits = splitsByExpense.get(e.id) ?? [];
+      if (e.paidByUserId === me) {
+        for (const s of splits) {
+          if (s.userId !== me) {
+            totalCurMap.set(cur, (totalCurMap.get(cur) ?? 0) + parseFloat(s.amount));
+          }
+        }
+      } else {
+        const mine = splits.find((s) => s.userId === me);
+        if (mine) {
+          totalCurMap.set(cur, (totalCurMap.get(cur) ?? 0) - parseFloat(mine.amount));
+        }
+      }
+    }
+    for (const p of nonGroupPayments) {
+      const cur = p.currency || "USD";
+      const amt = parseFloat(p.amount);
+      if (p.fromUserId === me) {
+        totalCurMap.set(cur, (totalCurMap.get(cur) ?? 0) + amt);
+      } else {
+        totalCurMap.set(cur, (totalCurMap.get(cur) ?? 0) - amt);
+      }
+    }
+    const totalsByCurrency: { currency: string; amount: number }[] = [];
+    for (const [cur, amt] of totalCurMap) {
+      const rounded = Math.round(amt * 100) / 100;
+      if (Math.abs(rounded) > 0.001) totalsByCurrency.push({ currency: cur, amount: rounded });
+    }
+    totalsByCurrency.sort((a, b) => a.currency.localeCompare(b.currency));
 
     res.json({
       myNetBalance: Math.round(myNet * 100) / 100,
@@ -362,6 +447,8 @@ router.get(
       expenses: built,
       payments: builtPayments,
       friendNets: friendNetsObj,
+      friendNetsByCurrency,
+      totalsByCurrency,
     });
   },
 );

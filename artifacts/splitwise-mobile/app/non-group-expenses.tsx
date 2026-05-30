@@ -37,6 +37,8 @@ interface NonGroupResponse {
   expenses: ExpenseWithSplits[];
   payments?: Payment[];
   friendNets?: Record<string, number>;
+  friendNetsByCurrency?: Record<string, { currency: string; amount: number }[]>;
+  totalsByCurrency?: { currency: string; amount: number }[];
 }
 
 const NON_GROUP_KEY = ["non-group-expenses"] as const;
@@ -48,6 +50,7 @@ interface FriendRow {
   name: string;
   avatarUrl: string | null;
   net: number;
+  balances: { currency: string; amount: number }[];
 }
 
 interface FriendWithBalances {
@@ -103,6 +106,7 @@ export default function NonGroupExpensesScreen() {
   const net = data?.myNetBalance ?? 0;
   const myId = me.data?.id;
   const friendNets = data?.friendNets ?? {};
+  const friendNetsByCurrency = data?.friendNetsByCurrency ?? {};
 
   const friends = useMemo<FriendRow[]>(() => {
     if (!myId) return [];
@@ -139,7 +143,13 @@ export default function NonGroupExpensesScreen() {
     }
     const rows: FriendRow[] = [];
     for (const [id, u] of userById) {
-      rows.push({ id, name: u.name, avatarUrl: u.avatarUrl, net: friendNets[id] ?? 0 });
+      rows.push({
+        id,
+        name: u.name,
+        avatarUrl: u.avatarUrl,
+        net: friendNets[id] ?? 0,
+        balances: friendNetsByCurrency[id] ?? [],
+      });
     }
     rows.sort((a, b) => {
       const da = Math.abs(a.net), db = Math.abs(b.net);
@@ -247,25 +257,29 @@ export default function NonGroupExpensesScreen() {
           <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>
             Your overall balance
           </Text>
-          <Text
-            style={[
-              styles.summaryAmount,
-              {
-                color:
-                  net > 0
-                    ? colors.positive
-                    : net < 0
-                      ? colors.negative
-                      : colors.foreground,
-              },
-            ]}
-          >
-            {net > 0
-              ? `+${formatCurrency(net)}`
-              : net < 0
-                ? `-${formatCurrency(Math.abs(net))}`
-                : formatCurrency(0)}
-          </Text>
+          {(data?.totalsByCurrency ?? []).filter((b) => Math.abs(b.amount) > 0.01).length === 0 ? (
+            <Text style={[styles.summaryAmount, { color: colors.foreground }]}>
+              All settled up
+            </Text>
+          ) : (
+            <View style={{ gap: 2 }}>
+              {(data?.totalsByCurrency ?? [])
+                .filter((b) => Math.abs(b.amount) > 0.01)
+                .map((b) => (
+                  <Text
+                    key={b.currency}
+                    style={[
+                      styles.summaryAmount,
+                      { color: b.amount > 0 ? colors.positive : colors.negative },
+                    ]}
+                  >
+                    {b.amount > 0
+                      ? `+${formatCurrency(b.amount, b.currency)}`
+                      : `-${formatCurrency(Math.abs(b.amount), b.currency)}`}
+                  </Text>
+                ))}
+            </View>
+          )}
           <Text style={[styles.summarySub, { color: colors.mutedForeground }]}>
             {net > 0
               ? "you are owed across friends"
@@ -499,7 +513,8 @@ function FriendBalanceRow({
   onSettle: (impact: number) => void;
 }) {
   const colors = useColors();
-  const settled = Math.abs(friend.net) < 0.01;
+  const activeBalances = friend.balances.filter((b) => Math.abs(b.amount) > 0.01);
+  const settled = activeBalances.length === 0;
   return (
     <Card style={styles.friendRow}>
       <Avatar name={friend.name} url={friend.avatarUrl} size={40} />
@@ -510,25 +525,28 @@ function FriendBalanceRow({
         >
           {friend.name}
         </Text>
-        <Text
-          style={[
-            styles.friendBalance,
-            {
-              color: settled
-                ? colors.mutedForeground
-                : friend.net > 0
-                  ? colors.positive
-                  : colors.negative,
-            },
-          ]}
-          numberOfLines={1}
-        >
-          {settled
-            ? "All settled up"
-            : friend.net > 0
-              ? `owes you ${formatCurrency(friend.net)}`
-              : `you owe ${formatCurrency(Math.abs(friend.net))}`}
-        </Text>
+        {settled ? (
+          <Text style={[styles.friendBalance, { color: colors.mutedForeground }]}>
+            All settled up
+          </Text>
+        ) : (
+          <View style={{ gap: 1 }}>
+            {activeBalances.map((b) => (
+              <Text
+                key={b.currency}
+                style={[
+                  styles.friendBalance,
+                  { color: b.amount > 0 ? colors.positive : colors.negative },
+                ]}
+                numberOfLines={1}
+              >
+                {b.amount > 0
+                  ? `owes you ${formatCurrency(b.amount, b.currency)}`
+                  : `you owe ${formatCurrency(Math.abs(b.amount), b.currency)}`}
+              </Text>
+            ))}
+          </View>
+        )}
       </View>
       {!settled && (
         <Pressable

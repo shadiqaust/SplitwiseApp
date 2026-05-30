@@ -41,6 +41,10 @@ interface NonGroupResponse {
   payments?: Payment[];
   /** Per-friend net for non-group activity only (positive = friend owes me). */
   friendNets?: Record<string, number>;
+  /** Per-friend, per-currency balances for non-group activity. */
+  friendNetsByCurrency?: Record<string, { currency: string; amount: number }[]>;
+  /** Overall per-currency net balance (positive = owed to me). */
+  totalsByCurrency?: { currency: string; amount: number }[];
 }
 
 function authHeaders(): HeadersInit {
@@ -62,6 +66,7 @@ interface FriendRow {
   name: string;
   avatarUrl: string | null;
   net: number;
+  balances: { currency: string; amount: number }[];
 }
 
 interface FriendWithBalances {
@@ -109,6 +114,7 @@ export function NonGroupExpensesPage() {
   const payments = data?.payments ?? [];
   const net = data?.myNetBalance ?? 0;
   const friendNets = data?.friendNets ?? {};
+  const friendNetsByCurrency = data?.friendNetsByCurrency ?? {};
 
   // Build friends list from anyone who appears alongside me on a non-group
   // expense or payment.
@@ -147,7 +153,13 @@ export function NonGroupExpensesPage() {
     }
     const rows: FriendRow[] = [];
     for (const [id, u] of userById) {
-      rows.push({ id, name: u.name, avatarUrl: u.avatarUrl, net: friendNets[id] ?? 0 });
+      rows.push({
+        id,
+        name: u.name,
+        avatarUrl: u.avatarUrl,
+        net: friendNets[id] ?? 0,
+        balances: friendNetsByCurrency[id] ?? [],
+      });
     }
     rows.sort((a, b) => {
       const da = Math.abs(a.net), db = Math.abs(b.net);
@@ -157,7 +169,7 @@ export function NonGroupExpensesPage() {
       return a.name.localeCompare(b.name);
     });
     return rows;
-  }, [expenses, payments, friendNets, myId]);
+  }, [expenses, payments, friendNets, friendNetsByCurrency, myId]);
 
   // Combined activity (expenses + payments).
   const combined = useMemo(() => {
@@ -253,24 +265,29 @@ export function NonGroupExpensesPage() {
 
         <Card>
           <CardContent className="p-4 sm:p-6 flex flex-wrap items-end gap-4 sm:gap-6">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="text-sm text-muted-foreground">Your overall balance</p>
-              <p
-                className={cn(
-                  "text-2xl sm:text-3xl font-bold mt-1 break-words",
-                  net > 0
-                    ? "text-primary"
-                    : net < 0
-                      ? "text-destructive"
-                      : "text-foreground",
-                )}
-              >
-                {net > 0
-                  ? `+${formatCurrency(net, defaultCurrency)}`
-                  : net < 0
-                    ? `-${formatCurrency(Math.abs(net), defaultCurrency)}`
-                    : formatCurrency(0, defaultCurrency)}
-              </p>
+              {(data?.totalsByCurrency ?? []).filter((b) => Math.abs(b.amount) > 0.01).length === 0 ? (
+                <p className="text-2xl sm:text-3xl font-bold mt-1 text-foreground">All settled up</p>
+              ) : (
+                <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1">
+                  {(data?.totalsByCurrency ?? [])
+                    .filter((b) => Math.abs(b.amount) > 0.01)
+                    .map((b) => (
+                      <p
+                        key={b.currency}
+                        className={cn(
+                          "text-2xl sm:text-3xl font-bold break-words",
+                          b.amount > 0 ? "text-primary" : "text-destructive",
+                        )}
+                      >
+                        {b.amount > 0
+                          ? `+${formatCurrency(b.amount, b.currency)}`
+                          : `-${formatCurrency(Math.abs(b.amount), b.currency)}`}
+                      </p>
+                    ))}
+                </div>
+              )}
               <p className="text-xs text-muted-foreground mt-1">
                 {net > 0
                   ? "you are owed across friends"
@@ -279,7 +296,7 @@ export function NonGroupExpensesPage() {
                     : "all settled up"}
               </p>
             </div>
-            <div className="ml-auto">
+            <div className="ml-auto shrink-0">
               <p className="text-sm text-muted-foreground">Total expenses</p>
               <p className="text-xl sm:text-2xl font-semibold mt-1">{data?.count ?? 0}</p>
             </div>
@@ -392,7 +409,6 @@ export function NonGroupExpensesPage() {
                               key={item.id}
                               payment={item.data}
                               myId={myId}
-                              currency={defaultCurrency}
                               onClick={() => setSelectedPayment(item.data)}
                             />
                           ),
@@ -416,7 +432,6 @@ export function NonGroupExpensesPage() {
                 friends.map((f) => (
                   <FriendBalanceRow
                     key={f.id}
-                    currency={defaultCurrency}
                     friend={f}
                     onSettle={(impact) =>
                       setSettleTarget({
@@ -462,13 +477,12 @@ export function NonGroupExpensesPage() {
 function FriendBalanceRow({
   friend,
   onSettle,
-  currency,
 }: {
   friend: FriendRow;
   onSettle: (impact: number) => void;
-  currency: string;
 }) {
-  const settled = Math.abs(friend.net) < 0.01;
+  const activeBalances = friend.balances.filter((b) => Math.abs(b.amount) > 0.01);
+  const settled = activeBalances.length === 0;
   return (
     <Card>
       <CardContent className="p-4 flex items-center gap-4">
@@ -480,22 +494,25 @@ function FriendBalanceRow({
         </Avatar>
         <div className="flex-1 min-w-0">
           <p className="font-semibold truncate">{friend.name}</p>
-          <p
-            className={cn(
-              "text-sm",
-              settled
-                ? "text-muted-foreground"
-                : friend.net > 0
-                  ? "text-primary"
-                  : "text-destructive",
-            )}
-          >
-            {settled
-              ? "All settled up"
-              : friend.net > 0
-                ? `owes you ${formatCurrency(friend.net, currency)}`
-                : `you owe ${formatCurrency(Math.abs(friend.net), currency)}`}
-          </p>
+          {settled ? (
+            <p className="text-sm text-muted-foreground">All settled up</p>
+          ) : (
+            <div className="flex flex-wrap gap-x-2 gap-y-0.5 mt-0.5">
+              {activeBalances.map((b) => (
+                <span
+                  key={b.currency}
+                  className={cn(
+                    "text-sm font-medium",
+                    b.amount > 0 ? "text-primary" : "text-destructive",
+                  )}
+                >
+                  {b.amount > 0
+                    ? `owes you ${formatCurrency(b.amount, b.currency)}`
+                    : `you owe ${formatCurrency(Math.abs(b.amount), b.currency)}`}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
         {!settled && (
           <Button
@@ -617,12 +634,10 @@ function PaymentRow({
   payment,
   myId,
   onClick,
-  currency,
 }: {
   payment: Payment;
   myId: string | undefined;
   onClick: () => void;
-  currency: string;
 }) {
   const fromYou = payment.fromUserId === myId;
   const toYou = payment.toUserId === myId;
@@ -646,7 +661,7 @@ function PaymentRow({
           </p>
         </div>
         <div className="font-medium text-sm whitespace-nowrap text-muted-foreground">
-          {formatCurrency(payment.amount, currency)}
+          {formatCurrency(payment.amount, payment.currency ?? "USD")}
         </div>
       </CardContent>
     </Card>
