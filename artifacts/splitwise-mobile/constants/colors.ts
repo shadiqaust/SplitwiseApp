@@ -1,7 +1,7 @@
 const colors = {
   light: {
     text: "#1d1d2f",
-    tint: "#f59e0b",
+    tint: "#10b981",
 
     background: "#fafafa",
     foreground: "#1d1d2f",
@@ -9,7 +9,7 @@ const colors = {
     card: "#ffffff",
     cardForeground: "#1d1d2f",
 
-    primary: "#f59e0b",
+    primary: "#10b981",
     primaryForeground: "#ffffff",
 
     secondary: "#f5f5f5",
@@ -18,8 +18,8 @@ const colors = {
     muted: "#f5f5f5",
     mutedForeground: "#737373",
 
-    accent: "#fef3c7",
-    accentForeground: "#92400e",
+    accent: "#d1fae5",
+    accentForeground: "#065f46",
 
     destructive: "#ef4444",
     destructiveForeground: "#ffffff",
@@ -33,7 +33,7 @@ const colors = {
 
   dark: {
     text: "#fafafa",
-    tint: "#fbbf24",
+    tint: "#34d399",
 
     background: "#0a0a0a",
     foreground: "#fafafa",
@@ -41,7 +41,7 @@ const colors = {
     card: "#171717",
     cardForeground: "#fafafa",
 
-    primary: "#fbbf24",
+    primary: "#34d399",
     primaryForeground: "#171717",
 
     secondary: "#262626",
@@ -50,8 +50,8 @@ const colors = {
     muted: "#262626",
     mutedForeground: "#a3a3a3",
 
-    accent: "#451a03",
-    accentForeground: "#fcd34d",
+    accent: "#064e3b",
+    accentForeground: "#6ee7b7",
 
     destructive: "#ef4444",
     destructiveForeground: "#ffffff",
