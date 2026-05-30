@@ -1152,11 +1152,21 @@ function SettleUpDialog({
   members,
   currentUserId,
   balanceGroups,
+  prefillFrom,
+  prefillTo,
+  prefillCurrency,
+  prefillAmount,
+  size = "default",
 }: {
   groupId: string;
   members: GroupMember[];
   currentUserId: string;
   balanceGroups: BalanceGroup[];
+  prefillFrom?: string;
+  prefillTo?: string;
+  prefillCurrency?: string;
+  prefillAmount?: number;
+  size?: "sm" | "default";
 }) {
   const [open, setOpen] = useState(false);
   const [fromUserId, setFromUserId] = useState<string>(currentUserId);
@@ -1171,15 +1181,15 @@ function SettleUpDialog({
 
   useEffect(() => {
     if (open) {
-      setFromUserId(currentUserId);
-      const other = members.find((m) => m.userId !== currentUserId);
-      setToUserId(other?.userId ?? null);
-      setAmount("");
+      setFromUserId(prefillFrom ?? currentUserId);
+      const other = members.find((m) => m.userId !== (prefillFrom ?? currentUserId));
+      setToUserId(prefillTo ?? other?.userId ?? null);
+      setAmount(prefillAmount != null ? String(prefillAmount) : "");
       setNote("");
-      const defaultCcy = balanceGroups[0]?.currency ?? "";
+      const defaultCcy = prefillCurrency ?? balanceGroups[0]?.currency ?? "";
       setCurrency(defaultCcy);
     }
-  }, [open, currentUserId, members, balanceGroups]);
+  }, [open, currentUserId, members, balanceGroups, prefillFrom, prefillTo, prefillCurrency, prefillAmount]);
 
   const balanceHint = useMemo(() => {
     if (!toUserId || fromUserId === toUserId) return null;
@@ -1243,8 +1253,8 @@ function SettleUpDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline">
-          <HandCoins className="w-4 h-4 mr-2" /> Settle up
+        <Button variant="outline" size={size}>
+          <HandCoins className={cn(size === "sm" ? "w-3.5 h-3.5 mr-1.5" : "w-4 h-4 mr-2")} /> Settle up
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -1997,7 +2007,7 @@ export function GroupDetailPage() {
                   </div>
                   {(bg.balances ?? []).map((b, i) => (
                     <Card key={`${b.fromUserId}-${b.toUserId}-${i}`}>
-                      <CardContent className="py-4 flex items-center gap-3">
+                      <CardContent className="py-3 flex items-center gap-3">
                         <MemberAvatar name={b.fromUser.name} />
                         <p className="flex-1 text-sm">
                           <span className="font-semibold">
@@ -2009,11 +2019,22 @@ export function GroupDetailPage() {
                           </span>
                         </p>
                         <div className={cn(
-                          "font-medium",
+                          "font-medium text-sm",
                           b.toUserId === myUserId ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
                         )}>
                           {formatCurrency(b.amount, bg.currency)}
                         </div>
+                        <SettleUpDialog
+                          groupId={groupId}
+                          members={members}
+                          currentUserId={myUserId}
+                          balanceGroups={(balances.data ?? []) as BalanceGroup[]}
+                          prefillFrom={b.fromUserId}
+                          prefillTo={b.toUserId}
+                          prefillCurrency={bg.currency}
+                          prefillAmount={b.amount}
+                          size="sm"
+                        />
                       </CardContent>
                     </Card>
                   ))}

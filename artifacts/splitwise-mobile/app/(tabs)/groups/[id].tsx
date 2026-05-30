@@ -861,6 +861,13 @@ export default function GroupDetailScreen() {
                     <Text style={[styles.balanceAmount, { color: b.toUserId === myUserId ? colors.positive : colors.negative }]}>
                       {formatCurrency(b.amount, bg.currency)}
                     </Text>
+                    <Pressable
+                      onPress={() => router.push({ pathname: "/payments/new", params: { groupId: String(groupId), toUserId: String(b.toUserId) } })}
+                      style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: colors.border }}
+                    >
+                      <Feather name="check-circle" size={13} color={colors.mutedForeground} />
+                      <Text style={{ fontFamily: "Inter_500Medium", fontSize: 12, color: colors.mutedForeground }}>Settle</Text>
+                    </Pressable>
                   </Card>
                 ))}
               </View>
