@@ -192,6 +192,30 @@ export default function FriendsScreen() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["friends-mobile"] });
+      queryClient.invalidateQueries({ queryKey: ["friends-blocked-mobile"] });
+    },
+  });
+
+  const { data: blockedUsers = [] } = useQuery<{ id: string; name: string; email: string; avatarUrl: string | null }[]>({
+    queryKey: ["friends-blocked-mobile"],
+    queryFn: async () => {
+      const res = await authFetch("/api/friends/blocked");
+      if (!res.ok) throw new Error("Failed to load blocked users");
+      return res.json();
+    },
+    staleTime: 30_000,
+  });
+
+  const [blockedOpen, setBlockedOpen] = useState(false);
+
+  const unblockMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const res = await authFetch(`/api/friends/${userId}/block`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to unblock");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["friends-blocked-mobile"] });
+      queryClient.invalidateQueries({ queryKey: ["friends-mobile"] });
     },
   });
 
@@ -385,6 +409,60 @@ export default function FriendsScreen() {
             </Pressable>
           );
         })}
+
+        {/* Blocked users section */}
+        {blockedUsers.length > 0 && (
+          <View style={{ marginTop: 8 }}>
+            <Pressable
+              onPress={() => setBlockedOpen((o) => !o)}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                borderRadius: 10,
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Feather name="shield" size={14} color={colors.mutedForeground} />
+                <Text style={[styles.userEmail, { color: colors.mutedForeground }]}>
+                  Blocked users ({blockedUsers.length})
+                </Text>
+              </View>
+              <Feather name={blockedOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.mutedForeground} />
+            </Pressable>
+            {blockedOpen && blockedUsers.map((u) => (
+              <Card key={u.id} style={[styles.friendRow, { marginTop: 4 }]}>
+                <Avatar name={u.name} url={u.avatarUrl} />
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={[styles.userName, { color: colors.foreground }]} numberOfLines={1}>{u.name}</Text>
+                  <Text style={[styles.userEmail, { color: colors.mutedForeground }]} numberOfLines={1}>{u.email}</Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    Alert.alert(
+                      "Unblock user?",
+                      `${u.name} will be removed from your blocked list.`,
+                      [
+                        { text: "Cancel", style: "cancel" },
+                        { text: "Unblock", onPress: () => unblockMutation.mutate(u.id) },
+                      ],
+                    );
+                  }}
+                  style={({ pressed }) => [
+                    styles.actionButtonOutline,
+                    { borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+                  ]}
+                >
+                  <Feather name="shield-off" size={13} color={colors.mutedForeground} />
+                  <Text style={[styles.actionButtonText, { color: colors.mutedForeground }]}>Unblock</Text>
+                </Pressable>
+              </Card>
+            ))}
+          </View>
+        )}
       </ScrollView>
 
       {showAdd && <AddFriendModal existingIds={existingIds} onClose={() => setShowAdd(false)} />}

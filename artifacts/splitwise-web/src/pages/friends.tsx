@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn, formatCurrency } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
-import { UserPlus, Search, Plus, HandCoins, MoreHorizontal, UserMinus, ShieldBan } from "lucide-react";
+import { UserPlus, Search, Plus, HandCoins, MoreHorizontal, UserMinus, ShieldBan, ShieldOff, ChevronDown, ChevronUp } from "lucide-react";
 import { AddExpenseWithFriendDialog } from "@/components/add-expense-with-friend-dialog";
 import { SettleUpWithFriendDialog } from "@/components/settle-up-with-friend-dialog";
 import { Link } from "wouter";
@@ -332,11 +332,21 @@ function FriendActions({ friend, onAddExpense, onSettle }: {
   );
 }
 
+interface BlockedUser {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+}
+
 export function FriendsPage() {
   const [search, setSearch] = useState("");
   const [expenseFriend, setExpenseFriend] = useState<Friend | null>(null);
   const [settleFriend, setSettleFriend] = useState<Friend | null>(null);
+  const [blockedOpen, setBlockedOpen] = useState(false);
   const me = useGetMe();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const { data: friends, isLoading, isError } = useQuery<Friend[]>({
     queryKey: ["friends"],
@@ -346,6 +356,32 @@ export function FriendsPage() {
       return res.json();
     },
     staleTime: 30_000,
+  });
+
+  const { data: blockedUsers = [] } = useQuery<BlockedUser[]>({
+    queryKey: ["friends-blocked"],
+    queryFn: async () => {
+      const res = await fetch("/api/friends/blocked", { headers: authHeaders() });
+      if (!res.ok) throw new Error("Failed to load blocked users");
+      return res.json();
+    },
+    staleTime: 30_000,
+  });
+
+  const unblockMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const res = await fetch(`/api/friends/${userId}/block`, {
+        method: "DELETE",
+        headers: authHeaders(),
+      });
+      if (!res.ok) throw new Error("Failed to unblock");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["friends-blocked"] });
+      queryClient.invalidateQueries({ queryKey: ["friends"] });
+      toast({ title: "User unblocked" });
+    },
+    onError: () => toast({ title: "Failed to unblock", variant: "destructive" }),
   });
 
   const filtered = useMemo(() => {
@@ -460,6 +496,54 @@ export function FriendsPage() {
                 </CardContent>
               </Card>
             ))}
+          </div>
+        )}
+
+        {/* Blocked users section */}
+        {blockedUsers.length > 0 && (
+          <div className="border rounded-lg overflow-hidden">
+            <button
+              onClick={() => setBlockedOpen((o) => !o)}
+              className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-colors"
+            >
+              <span className="flex items-center gap-2">
+                <ShieldBan className="w-4 h-4" />
+                Blocked users ({blockedUsers.length})
+              </span>
+              {blockedOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </button>
+            {blockedOpen && (
+              <div className="divide-y">
+                {blockedUsers.map((u) => {
+                  const initials = u.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
+                  return (
+                    <div key={u.id} className="flex items-center gap-3 px-4 py-3">
+                      {u.avatarUrl ? (
+                        <img src={resolveAvatarUrl(u.avatarUrl) ?? u.avatarUrl} alt={u.name} className="w-9 h-9 rounded-full object-cover flex-shrink-0" />
+                      ) : (
+                        <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center text-muted-foreground font-semibold text-xs flex-shrink-0">
+                          {initials}
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-sm truncate">{u.name}</p>
+                        <p className="text-xs text-muted-foreground truncate">{u.email}</p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-1.5 flex-shrink-0"
+                        disabled={unblockMutation.isPending}
+                        onClick={() => unblockMutation.mutate(u.id)}
+                      >
+                        <ShieldOff className="w-3.5 h-3.5" />
+                        Unblock
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 

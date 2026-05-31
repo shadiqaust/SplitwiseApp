@@ -651,6 +651,29 @@ router.delete("/friends/:friendId", requireVerifiedEmail, async (req, res): Prom
 });
 
 // POST /friends/:friendId/block
+// GET /friends/blocked — list users I have blocked
+router.get("/friends/blocked", requireAuth, async (req, res): Promise<void> => {
+  const me = req.dbUserId!;
+
+  const rows = await db
+    .select({
+      id: usersTable.id,
+      name: usersTable.name,
+      email: usersTable.email,
+      avatarUrl: usersTable.avatarUrl,
+    })
+    .from(friendshipsTable)
+    .innerJoin(usersTable, eq(usersTable.id, friendshipsTable.friendId))
+    .where(
+      and(
+        eq(friendshipsTable.userId, me),
+        isNotNull(friendshipsTable.blockedAt),
+      ),
+    );
+
+  res.json(rows);
+});
+
 router.post("/friends/:friendId/block", requireVerifiedEmail, async (req, res): Promise<void> => {
   const me = req.dbUserId!;
   const friendId = String(req.params.friendId);
@@ -665,33 +688,23 @@ router.post("/friends/:friendId/block", requireVerifiedEmail, async (req, res): 
 
   const now = new Date();
 
-  // Check for an existing row in either direction
-  const [existing] = await db
-    .select()
-    .from(friendshipsTable)
+  // Always normalise: delete any existing row (either direction), then insert
+  // a fresh one with userId=me so the blocker is always identifiable as userId.
+  await db
+    .delete(friendshipsTable)
     .where(
       or(
         and(eq(friendshipsTable.userId, me), eq(friendshipsTable.friendId, friendId)),
         and(eq(friendshipsTable.userId, friendId), eq(friendshipsTable.friendId, me)),
       ),
-    )
-    .limit(1);
+    );
 
-  if (existing) {
-    // Update: set blockedAt + deletedAt, ensure it is owned by `me` direction if possible
-    await db
-      .update(friendshipsTable)
-      .set({ blockedAt: now, deletedAt: now })
-      .where(eq(friendshipsTable.id, existing.id));
-  } else {
-    // Create a new blocked row (me → friendId)
-    await db.insert(friendshipsTable).values({
-      userId: me,
-      friendId,
-      blockedAt: now,
-      deletedAt: now,
-    });
-  }
+  await db.insert(friendshipsTable).values({
+    userId: me,
+    friendId,
+    blockedAt: now,
+    deletedAt: now,
+  });
 
   res.json({ ok: true });
 });
