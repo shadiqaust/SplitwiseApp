@@ -31,6 +31,7 @@ router.get("/admin/settings/smtp", requireSuperadmin, async (_req, res) => {
       fromAddress: "",
       fromName: "Splitix",
       appPublicUrl: "",
+      requireEmailVerification: true,
       updatedAt: null,
     });
     return;
@@ -46,6 +47,7 @@ router.get("/admin/settings/smtp", requireSuperadmin, async (_req, res) => {
     fromAddress: s.fromAddress,
     fromName: s.fromName,
     appPublicUrl: s.appPublicUrl,
+    requireEmailVerification: s.requireEmailVerification,
     updatedAt: s.updatedAt.toISOString(),
   });
 });
@@ -61,6 +63,7 @@ const SmtpBody = z.object({
   fromAddress: z.string(),
   fromName: z.string(),
   appPublicUrl: z.string(),
+  requireEmailVerification: z.boolean().default(true),
 });
 
 router.put("/admin/settings/smtp", requireSuperadmin, async (req, res): Promise<void> => {
@@ -93,6 +96,7 @@ router.put("/admin/settings/smtp", requireSuperadmin, async (req, res): Promise<
     fromAddress: updated.fromAddress,
     fromName: updated.fromName,
     appPublicUrl: updated.appPublicUrl,
+    requireEmailVerification: updated.requireEmailVerification,
     updatedAt: updated.updatedAt.toISOString(),
   });
 });

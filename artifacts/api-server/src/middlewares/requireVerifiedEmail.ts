@@ -2,10 +2,8 @@ import type { Request, Response, NextFunction } from "express";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireAuth } from "./requireAuth";
+import { getSmtpSettings } from "../lib/email";
 
-// Hybrid enforcement: callers must have a confirmed email before performing
-// state-changing actions. Read-only endpoints remain accessible so users
-// can still browse the app while their verification is pending.
 export async function requireVerifiedEmail(
   req: Request,
   res: Response,
@@ -17,6 +15,13 @@ export async function requireVerifiedEmail(
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
+
+    const settings = await getSmtpSettings();
+    if (settings && !settings.requireEmailVerification) {
+      next();
+      return;
+    }
+
     const [u] = await db
       .select({ emailVerifiedAt: usersTable.emailVerifiedAt })
       .from(usersTable)

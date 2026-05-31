@@ -116,6 +116,7 @@ const EMPTY: SmtpSettingsInput = {
   fromAddress: "",
   fromName: "Splitix",
   appPublicUrl: "",
+  requireEmailVerification: true,
 };
 
 export function AdminEmailSettingsPage() {
@@ -157,6 +158,7 @@ export function AdminEmailSettingsPage() {
         fromAddress: data.fromAddress,
         fromName: data.fromName,
         appPublicUrl: data.appPublicUrl,
+        requireEmailVerification: data.requireEmailVerification ?? true,
       });
     }
   }, [data]);
@@ -351,6 +353,56 @@ export function AdminEmailSettingsPage() {
               </div>
 
               <div className="flex justify-end">
+                <Button
+                  onClick={() => saveMutation.mutate(form)}
+                  disabled={saveMutation.isPending}
+                >
+                  {saveMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4 mr-2" />
+                  )}
+                  Save settings
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {!isLoading && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                <span>Email verification</span>
+                <div className="flex items-center gap-2 text-sm font-normal">
+                  <Switch
+                    id="require-verification"
+                    checked={form.requireEmailVerification}
+                    onCheckedChange={(v) => set("requireEmailVerification", v)}
+                  />
+                  <Label htmlFor="require-verification">Required</Label>
+                </div>
+              </CardTitle>
+              <CardDescription>
+                When disabled, users can use the app immediately after registering
+                without verifying their email address. The verification banner will
+                not be shown and no verification emails will be sent.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {!form.requireEmailVerification && (
+                <p className="text-sm text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md px-3 py-2">
+                  Email verification is currently <strong>disabled</strong>. New users
+                  will not need to verify their email to access the app.
+                </p>
+              )}
+              {form.requireEmailVerification && (
+                <p className="text-sm text-muted-foreground">
+                  Users must verify their email before performing actions. Configure
+                  SMTP above to send verification emails automatically.
+                </p>
+              )}
+              <div className="flex justify-end mt-4">
                 <Button
                   onClick={() => saveMutation.mutate(form)}
                   disabled={saveMutation.isPending}

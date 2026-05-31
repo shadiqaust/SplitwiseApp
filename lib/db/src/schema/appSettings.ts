@@ -22,6 +22,7 @@ export const appSmtpSettingsTable = pgTable("app_smtp_settings", {
   // (e.g. https://splitix.example.com). Falls back to APP_PUBLIC_URL env if
   // empty. Stored without trailing slash by convention.
   appPublicUrl: text("app_public_url").notNull().default(""),
+  requireEmailVerification: boolean("require_email_verification").notNull().default(true),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 

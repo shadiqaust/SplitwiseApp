@@ -195,6 +195,7 @@ export interface SmtpSettings {
   fromAddress: string;
   fromName: string;
   appPublicUrl: string;
+  requireEmailVerification: boolean;
   updatedAt: string | null;
 }
 
@@ -209,6 +210,7 @@ export interface SmtpSettingsInput {
   fromAddress: string;
   fromName: string;
   appPublicUrl: string;
+  requireEmailVerification: boolean;
 }
 
 export interface ReferralRow {
