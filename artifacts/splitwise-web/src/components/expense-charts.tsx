@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import {
   BarChart,
   Bar,
+  LabelList,
   XAxis,
   YAxis,
   Tooltip,
@@ -174,7 +175,7 @@ export function NetBalanceChart({
       </CardHeader>
       <CardContent className="px-2 pb-4">
         <ResponsiveContainer width="100%" height={Math.max(100, data.length * 52)}>
-          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 56, left: 4, bottom: 0 }}>
+          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 80, left: 4, bottom: 0 }}>
             <XAxis
               type="number"
               domain={[-max * 1.2, max * 1.2]}
@@ -207,6 +208,20 @@ export function NetBalanceChart({
                   fill={e.amount >= 0 ? "hsl(142.1 76.2% 36.3%)" : "hsl(0 84.2% 60.2%)"}
                 />
               ))}
+              <LabelList
+                dataKey="amount"
+                content={({ x, y, width, height, value }: any) => {
+                  if (!value || Math.abs(value) < 0.01) return null;
+                  const lx = value >= 0 ? (x + width + 5) : (x - 5);
+                  return (
+                    <text x={lx} y={y + height / 2} dominantBaseline="central"
+                      textAnchor={value >= 0 ? "start" : "end"} fontSize={11}
+                      fill="hsl(var(--foreground))" fontWeight={500}>
+                      {formatCurrency(Math.abs(value), currency)}
+                    </text>
+                  );
+                }}
+              />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
@@ -263,7 +278,7 @@ export function FriendCurrencyBalanceCharts({
       </CardHeader>
       <CardContent className="px-2 pb-4">
         <ResponsiveContainer width="100%" height={Math.max(100, data.length * 52)}>
-          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 56, left: 4, bottom: 0 }}>
+          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 80, left: 4, bottom: 0 }}>
             <XAxis
               type="number"
               domain={[-max * 1.2, max * 1.2]}
@@ -296,6 +311,20 @@ export function FriendCurrencyBalanceCharts({
                   fill={e.amount >= 0 ? "hsl(142.1 76.2% 36.3%)" : "hsl(0 84.2% 60.2%)"}
                 />
               ))}
+              <LabelList
+                dataKey="amount"
+                content={({ x, y, width, height, value }: any) => {
+                  if (!value || Math.abs(value) < 0.01) return null;
+                  const lx = value >= 0 ? (x + width + 5) : (x - 5);
+                  return (
+                    <text x={lx} y={y + height / 2} dominantBaseline="central"
+                      textAnchor={value >= 0 ? "start" : "end"} fontSize={11}
+                      fill="hsl(var(--foreground))" fontWeight={500}>
+                      {formatCurrency(Math.abs(value), activeCur)}
+                    </text>
+                  );
+                }}
+              />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
@@ -487,7 +516,7 @@ export function GroupNetBalanceChart({
       </CardHeader>
       <CardContent className="px-2 pb-4">
         <ResponsiveContainer width="100%" height={Math.max(100, data.length * 52)}>
-          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 56, left: 4, bottom: 0 }}>
+          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 80, left: 4, bottom: 0 }}>
             <XAxis
               type="number"
               domain={[-max * 1.2, max * 1.2]}
@@ -520,6 +549,20 @@ export function GroupNetBalanceChart({
                   fill={e.amount >= 0 ? "hsl(142.1 76.2% 36.3%)" : "hsl(0 84.2% 60.2%)"}
                 />
               ))}
+              <LabelList
+                dataKey="amount"
+                content={({ x, y, width, height, value }: any) => {
+                  if (!value || Math.abs(value) < 0.01) return null;
+                  const lx = value >= 0 ? (x + width + 5) : (x - 5);
+                  return (
+                    <text x={lx} y={y + height / 2} dominantBaseline="central"
+                      textAnchor={value >= 0 ? "start" : "end"} fontSize={11}
+                      fill="hsl(var(--foreground))" fontWeight={500}>
+                      {formatCurrency(Math.abs(value), activeCur)}
+                    </text>
+                  );
+                }}
+              />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
