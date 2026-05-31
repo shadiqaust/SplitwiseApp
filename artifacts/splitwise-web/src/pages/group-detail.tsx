@@ -1829,7 +1829,7 @@ export function GroupDetailPage() {
           </TabsList>
 
           <TabsContent value="activity" className="space-y-3">
-            <MonthlySpendChart expenses={expenses.data ?? []} currency={groupCurrency} />
+            <MonthlySpendChart expenses={expenses.data ?? []} defaultCurrency={groupCurrency} />
             {/* Filters */}
             <div className="flex flex-wrap gap-2 items-center">
               <Select value={filterMemberId} onValueChange={(v) => setFilterMemberId(v)}>

@@ -18,7 +18,7 @@ import {
   useListGroups,
 } from "@workspace/api-client-react";
 
-import { MonthlySpendChart, NetBalanceChart } from "@/components/expense-charts";
+import { MonthlySpendChart, FriendCurrencyBalanceCharts } from "@/components/expense-charts";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -413,20 +413,12 @@ export function FriendDetailPage() {
           <div className="px-5 pt-4 grid gap-3 sm:grid-cols-2">
             <MonthlySpendChart
               expenses={data.expenses}
-              currency={data.balances[0]?.currency ?? "USD"}
+              defaultCurrency={data.balances[0]?.currency ?? "USD"}
               height={140}
             />
-            {data.balances.filter((b) => Math.abs(b.amount) >= 0.01).length > 0 && (
-              <NetBalanceChart
-                entries={data.balances
-                  .filter((b) => Math.abs(b.amount) >= 0.01)
-                  .map((b) => ({
-                    name: friend?.name ?? "Friend",
-                    amount: b.amount,
-                  }))}
-                currency={data.balances[0]?.currency ?? "USD"}
-              />
-            )}
+            <FriendCurrencyBalanceCharts
+              friends={[{ name: friend?.name ?? "Friend", balances: data.balances }]}
+            />
           </div>
         )}
 

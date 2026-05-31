@@ -28,91 +28,101 @@ const tooltipStyle = {
 };
 
 // ── Monthly Spending Bar Chart ─────────────────────────────────────────────────
+// Groups by the expense's own `currency` field (falls back to defaultCurrency).
+// Renders one chart card per distinct currency so amounts are never mixed.
 
 export interface SpendableExpense {
   date?: string | Date | null;
   createdAt: string | Date;
   totalAmount: number | string;
+  currency?: string | null;
 }
 
 export function MonthlySpendChart({
   expenses,
-  currency,
+  defaultCurrency,
   height = 160,
 }: {
   expenses: SpendableExpense[];
-  currency: string;
+  defaultCurrency: string;
   height?: number;
 }) {
-  const data = useMemo(() => {
-    const map = new Map<string, number>();
+  const byCurrency = useMemo(() => {
+    const fmt = new Intl.DateTimeFormat("en-US", { month: "short" });
+    // currency → (monthKey → total)
+    const currMap = new Map<string, Map<string, number>>();
+
     for (const e of expenses) {
+      const cur = (e.currency ?? defaultCurrency) || defaultCurrency;
       const raw = (e.date ?? e.createdAt) as string;
       const d = new Date(raw);
       if (isNaN(d.getTime())) continue;
-      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      map.set(k, (map.get(k) ?? 0) + parseFloat(String(e.totalAmount)));
+      const mk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      if (!currMap.has(cur)) currMap.set(cur, new Map());
+      const mmap = currMap.get(cur)!;
+      mmap.set(mk, (mmap.get(mk) ?? 0) + parseFloat(String(e.totalAmount)));
     }
-    const fmt = new Intl.DateTimeFormat("en-US", { month: "short" });
-    return [...map.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-9)
-      .map(([k, amount]) => {
-        const [y, m] = k.split("-").map(Number);
-        return { label: fmt.format(new Date(y, m - 1, 1)), amount };
-      });
-  }, [expenses]);
 
-  if (data.length === 0) return null;
+    return [...currMap.entries()].map(([currency, mmap]) => ({
+      currency,
+      data: [...mmap.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .slice(-9)
+        .map(([mk, amount]) => {
+          const [y, m] = mk.split("-").map(Number);
+          return { label: fmt.format(new Date(y, m - 1, 1)), amount };
+        }),
+    }));
+  }, [expenses, defaultCurrency]);
+
+  const nonEmpty = byCurrency.filter((c) => c.data.length > 0);
+  if (nonEmpty.length === 0) return null;
 
   return (
-    <Card>
-      <CardHeader className="pb-2 pt-4 px-4">
-        <CardTitle className="text-sm font-medium text-muted-foreground tracking-wide">
-          Monthly Spending
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="px-2 pb-4">
-        <ResponsiveContainer width="100%" height={height}>
-          <BarChart data={data} margin={{ top: 4, right: 8, left: -10, bottom: 0 }}>
-            <XAxis
-              dataKey="label"
-              tick={{ fontSize: 11 }}
-              axisLine={false}
-              tickLine={false}
-            />
-            <YAxis
-              tick={{ fontSize: 11 }}
-              axisLine={false}
-              tickLine={false}
-              tickFormatter={compact}
-            />
-            <Tooltip
-              formatter={(v: number) => [formatCurrency(v, currency), "Spent"]}
-              contentStyle={tooltipStyle}
-              cursor={{ fill: "hsl(var(--muted))" }}
-            />
-            <Bar dataKey="amount" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      </CardContent>
-    </Card>
+    <>
+      {nonEmpty.map(({ currency, data }) => (
+        <Card key={currency}>
+          <CardHeader className="pb-2 pt-4 px-4">
+            <CardTitle className="text-sm font-medium text-muted-foreground tracking-wide">
+              Monthly Spending · {currency}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-2 pb-4">
+            <ResponsiveContainer width="100%" height={height}>
+              <BarChart data={data} margin={{ top: 4, right: 8, left: -10, bottom: 0 }}>
+                <XAxis dataKey="label" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={compact} />
+                <Tooltip
+                  formatter={(v: number) => [formatCurrency(v, currency), "Spent"]}
+                  contentStyle={tooltipStyle}
+                  cursor={{ fill: "hsl(var(--muted))" }}
+                />
+                <Bar dataKey="amount" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      ))}
+    </>
   );
 }
 
 // ── Net Balance Bar Chart ──────────────────────────────────────────────────────
+// Single-currency horizontal bar chart. Positive = they owe you, negative = you owe.
 
 export interface BalanceEntry {
   name: string;
-  amount: number; // positive = they owe you, negative = you owe them
+  amount: number;
 }
 
 export function NetBalanceChart({
   entries,
   currency,
+  label = "Balance Overview",
 }: {
   entries: BalanceEntry[];
   currency: string;
+  label?: string;
 }) {
   const data = entries.filter((e) => Math.abs(e.amount) >= 0.01);
   if (data.length === 0) return null;
@@ -123,16 +133,12 @@ export function NetBalanceChart({
     <Card>
       <CardHeader className="pb-2 pt-4 px-4">
         <CardTitle className="text-sm font-medium text-muted-foreground tracking-wide">
-          Balance Overview
+          {label} · {currency}
         </CardTitle>
       </CardHeader>
       <CardContent className="px-2 pb-4">
         <ResponsiveContainer width="100%" height={Math.max(100, data.length * 52)}>
-          <BarChart
-            data={data}
-            layout="vertical"
-            margin={{ top: 4, right: 56, left: 4, bottom: 0 }}
-          >
+          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 56, left: 4, bottom: 0 }}>
             <XAxis
               type="number"
               domain={[-max * 1.2, max * 1.2]}
@@ -162,11 +168,7 @@ export function NetBalanceChart({
               {data.map((e, i) => (
                 <Cell
                   key={i}
-                  fill={
-                    e.amount >= 0
-                      ? "hsl(142.1 76.2% 36.3%)"
-                      : "hsl(0 84.2% 60.2%)"
-                  }
+                  fill={e.amount >= 0 ? "hsl(142.1 76.2% 36.3%)" : "hsl(0 84.2% 60.2%)"}
                 />
               ))}
             </Bar>
@@ -177,8 +179,47 @@ export function NetBalanceChart({
   );
 }
 
+// ── Multi-currency friend balance charts ───────────────────────────────────────
+// Accepts an array of { name, balances: { currency, amount }[] } and renders
+// one NetBalanceChart per distinct currency. Used in non-group & friend detail.
+
+export interface FriendWithBalances {
+  name: string;
+  balances: { currency: string; amount: number }[];
+}
+
+export function FriendCurrencyBalanceCharts({
+  friends,
+  label,
+}: {
+  friends: FriendWithBalances[];
+  label?: string;
+}) {
+  const byCurrency = useMemo(() => {
+    const map = new Map<string, BalanceEntry[]>();
+    for (const f of friends) {
+      for (const b of f.balances) {
+        if (Math.abs(b.amount) < 0.01) continue;
+        if (!map.has(b.currency)) map.set(b.currency, []);
+        map.get(b.currency)!.push({ name: f.name, amount: b.amount });
+      }
+    }
+    return [...map.entries()];
+  }, [friends]);
+
+  if (byCurrency.length === 0) return null;
+
+  return (
+    <>
+      {byCurrency.map(([currency, entries]) => (
+        <NetBalanceChart key={currency} entries={entries} currency={currency} label={label} />
+      ))}
+    </>
+  );
+}
+
 // ── Group Member Net Balance Chart ────────────────────────────────────────────
-// Computes each member's overall net position (up/down) from pairwise data.
+// One chart per currency. Computes each member's net position from pairwise data.
 
 interface RawBalance {
   fromUserId: string;
@@ -200,24 +241,30 @@ export function GroupNetBalanceChart({
   balanceGroups: RawBalanceGroup[];
   myUserId: string;
 }) {
-  const { entries, currency } = useMemo(() => {
-    const bg = balanceGroups[0];
-    if (!bg) return { entries: [] as BalanceEntry[], currency: "USD" };
-    const net = new Map<string, { name: string; amount: number }>();
-    for (const b of bg.balances ?? []) {
-      if (!net.has(b.fromUserId)) net.set(b.fromUserId, { name: b.fromUser.name, amount: 0 });
-      if (!net.has(b.toUserId)) net.set(b.toUserId, { name: b.toUser.name, amount: 0 });
-      net.get(b.fromUserId)!.amount -= b.amount;
-      net.get(b.toUserId)!.amount += b.amount;
-    }
-    return {
-      entries: [...net.entries()].map(([uid, e]) => ({
-        name: uid === myUserId ? "You" : e.name,
-        amount: e.amount,
-      })),
-      currency: bg.currency,
-    };
+  const charts = useMemo(() => {
+    return balanceGroups.map((bg) => {
+      const net = new Map<string, { name: string; amount: number }>();
+      for (const b of bg.balances ?? []) {
+        if (!net.has(b.fromUserId)) net.set(b.fromUserId, { name: b.fromUser.name, amount: 0 });
+        if (!net.has(b.toUserId)) net.set(b.toUserId, { name: b.toUser.name, amount: 0 });
+        net.get(b.fromUserId)!.amount -= b.amount;
+        net.get(b.toUserId)!.amount += b.amount;
+      }
+      return {
+        currency: bg.currency,
+        entries: [...net.entries()].map(([uid, e]) => ({
+          name: uid === myUserId ? "You" : e.name,
+          amount: e.amount,
+        })),
+      };
+    });
   }, [balanceGroups, myUserId]);
 
-  return <NetBalanceChart entries={entries} currency={currency} />;
+  return (
+    <>
+      {charts.map(({ currency, entries }) => (
+        <NetBalanceChart key={currency} entries={entries} currency={currency} />
+      ))}
+    </>
+  );
 }
