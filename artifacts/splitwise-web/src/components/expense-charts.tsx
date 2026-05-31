@@ -381,9 +381,9 @@ export function MemberSpendPieChart({
               outerRadius={84}
               paddingAngle={2}
               label={({ name, value }) =>
-                `${name} · ${((value / total) * 100).toFixed(0)}%`
+                `${name}: ${formatCurrency(value, activeCur)}`
               }
-              labelLine={false}
+              labelLine={true}
             >
               {activeData.map((_, i) => (
                 <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
