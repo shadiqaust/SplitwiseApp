@@ -45,7 +45,7 @@ const EXPENSE_CATEGORIES = [
 
 const MONTH_FMT = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" });
 
-import { MonthlySpendChart, GroupNetBalanceChart, type RawBalanceGroup } from "@/components/expense-charts";
+import { MonthlySpendChart, GroupNetBalanceChart, MemberSpendPieChart, type RawBalanceGroup } from "@/components/expense-charts";
 import { Layout } from "@/components/layout";
 import NotFound from "@/pages/not-found";
 import { PaymentDetailDialog } from "@/components/payment-detail-dialog";
@@ -2000,6 +2000,11 @@ export function GroupDetailPage() {
 
           <TabsContent value="charts" className="space-y-3">
             <MonthlySpendChart expenses={expenses.data ?? []} defaultCurrency={groupCurrency} />
+            <MemberSpendPieChart
+              expenses={expenses.data ?? []}
+              defaultCurrency={groupCurrency}
+              myUserId={myUserId}
+            />
             {(balances.data ?? []).length > 0 && (
               <GroupNetBalanceChart
                 balanceGroups={(balances.data ?? []) as RawBalanceGroup[]}

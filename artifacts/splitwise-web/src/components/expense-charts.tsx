@@ -8,6 +8,9 @@ import {
   ResponsiveContainer,
   Cell,
   ReferenceLine,
+  PieChart,
+  Pie,
+  Legend,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -295,6 +298,107 @@ export function FriendCurrencyBalanceCharts({
               ))}
             </Bar>
           </BarChart>
+        </ResponsiveContainer>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ── Member Spend Pie Chart ────────────────────────────────────────────────────
+// Shows who paid how much in a group, one currency at a time.
+
+const PIE_COLORS = [
+  "hsl(38 92% 50%)",
+  "hsl(200 98% 39%)",
+  "hsl(142 76% 36%)",
+  "hsl(280 67% 55%)",
+  "hsl(0 84% 60%)",
+  "hsl(24 95% 53%)",
+  "hsl(173 80% 40%)",
+  "hsl(330 81% 60%)",
+];
+
+export interface GroupExpenseForPie {
+  paidByUserId: string;
+  paidByUser?: { name: string } | null;
+  totalAmount: number | string;
+  currency?: string | null;
+}
+
+export function MemberSpendPieChart({
+  expenses,
+  defaultCurrency,
+  myUserId,
+}: {
+  expenses: GroupExpenseForPie[];
+  defaultCurrency: string;
+  myUserId: string;
+}) {
+  const byCurrency = useMemo(() => {
+    const currMap = new Map<string, Map<string, { name: string; value: number }>>();
+    for (const e of expenses) {
+      const cur = (e.currency ?? defaultCurrency) || defaultCurrency;
+      if (!currMap.has(cur)) currMap.set(cur, new Map());
+      const memberMap = currMap.get(cur)!;
+      const uid = e.paidByUserId;
+      const name = uid === myUserId ? "You" : (e.paidByUser?.name ?? "Unknown");
+      if (!memberMap.has(uid)) memberMap.set(uid, { name, value: 0 });
+      memberMap.get(uid)!.value += parseFloat(String(e.totalAmount));
+    }
+    return [...currMap.entries()].map(([currency, memberMap]) => ({
+      currency,
+      data: [...memberMap.values()].filter((d) => d.value > 0),
+    }));
+  }, [expenses, defaultCurrency, myUserId]);
+
+  const nonEmpty = byCurrency.filter((c) => c.data.length > 0);
+  const currencies = nonEmpty.map((c) => c.currency);
+  const [selected, setSelected] = useState<string>("");
+  const activeCur = (currencies.includes(selected) ? selected : currencies[0]) ?? "";
+  const activeData = nonEmpty.find((c) => c.currency === activeCur)?.data ?? [];
+  const total = activeData.reduce((s, d) => s + d.value, 0);
+
+  if (nonEmpty.length === 0 || activeData.length === 0) return null;
+
+  return (
+    <Card>
+      <CardHeader className="pb-2 pt-4 px-4 flex-row items-center justify-between space-y-0">
+        <CardTitle className="text-sm font-medium text-muted-foreground tracking-wide">
+          Spending by Member
+        </CardTitle>
+        <CurrencyPicker currencies={currencies} value={activeCur} onChange={setSelected} />
+      </CardHeader>
+      <CardContent className="px-2 pb-2">
+        <ResponsiveContainer width="100%" height={220}>
+          <PieChart>
+            <Pie
+              data={activeData}
+              dataKey="value"
+              nameKey="name"
+              cx="50%"
+              cy="50%"
+              innerRadius={52}
+              outerRadius={84}
+              paddingAngle={2}
+              label={({ name, value }) =>
+                `${name} · ${((value / total) * 100).toFixed(0)}%`
+              }
+              labelLine={false}
+            >
+              {activeData.map((_, i) => (
+                <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+              ))}
+            </Pie>
+            <Tooltip
+              formatter={(v: number) => [formatCurrency(v, activeCur), "Paid"]}
+              contentStyle={tooltipStyle}
+            />
+            <Legend
+              formatter={(value) => (
+                <span style={{ fontSize: 12 }}>{value}</span>
+              )}
+            />
+          </PieChart>
         </ResponsiveContainer>
       </CardContent>
     </Card>
