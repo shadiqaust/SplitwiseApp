@@ -102,7 +102,7 @@ export function MonthlySpendChart({
       currency,
       data: [...mmap.entries()]
         .sort(([a], [b]) => a.localeCompare(b))
-        .slice(-9)
+        .slice(-12)
         .map(([mk, amount]) => {
           const [y, m] = mk.split("-").map(Number);
           return { label: fmt.format(new Date(y, m - 1, 1)), amount };
