@@ -56,6 +56,8 @@ router.get("/admin/users", requireSuperadmin, async (req, res) => {
       role: usersTable.role,
       emailVerifiedAt: usersTable.emailVerifiedAt,
       createdAt: usersTable.createdAt,
+      isPro: usersTable.isPro,
+      proGrantedAt: usersTable.proGrantedAt,
     })
     .from(usersTable)
     .where(where)
@@ -70,6 +72,7 @@ router.get("/admin/users", requireSuperadmin, async (req, res) => {
       ...u,
       createdAt: u.createdAt.toISOString(),
       emailVerifiedAt: u.emailVerifiedAt ? u.emailVerifiedAt.toISOString() : null,
+      proGrantedAt: u.proGrantedAt ? u.proGrantedAt.toISOString() : null,
     })),
     total: Number(total),
     page,
@@ -95,6 +98,8 @@ router.get("/admin/users/:userId", requireSuperadmin, async (req, res): Promise<
       role: usersTable.role,
       emailVerifiedAt: usersTable.emailVerifiedAt,
       createdAt: usersTable.createdAt,
+      isPro: usersTable.isPro,
+      proGrantedAt: usersTable.proGrantedAt,
     })
     .from(usersTable)
     .where(eq(usersTable.id, id));
@@ -264,6 +269,60 @@ router.patch(
       .where(eq(usersTable.id, id))
       .returning({ id: usersTable.id, role: usersTable.role });
     res.json(updated);
+  },
+);
+
+// ─── Pro plan management ──────────────────────────────────────────────────
+
+router.post(
+  "/admin/users/:userId/grant-pro",
+  requireSuperadmin,
+  async (req, res): Promise<void> => {
+    const id = String(req.params.userId);
+    if (!UUID_RE.test(id)) {
+      res.status(400).json({ error: "Invalid user id" });
+      return;
+    }
+    const [target] = await db
+      .select({ id: usersTable.id, isPro: usersTable.isPro })
+      .from(usersTable)
+      .where(eq(usersTable.id, id));
+    if (!target) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    const [updated] = await db
+      .update(usersTable)
+      .set({ isPro: true, proGrantedAt: new Date(), proGrantedBy: req.dbUserId! })
+      .where(eq(usersTable.id, id))
+      .returning({ id: usersTable.id, isPro: usersTable.isPro, proGrantedAt: usersTable.proGrantedAt });
+    res.json({ ...updated, alreadyPro: target.isPro });
+  },
+);
+
+router.post(
+  "/admin/users/:userId/revoke-pro",
+  requireSuperadmin,
+  async (req, res): Promise<void> => {
+    const id = String(req.params.userId);
+    if (!UUID_RE.test(id)) {
+      res.status(400).json({ error: "Invalid user id" });
+      return;
+    }
+    const [target] = await db
+      .select({ id: usersTable.id, isPro: usersTable.isPro })
+      .from(usersTable)
+      .where(eq(usersTable.id, id));
+    if (!target) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    const [updated] = await db
+      .update(usersTable)
+      .set({ isPro: false, proGrantedAt: null, proGrantedBy: null })
+      .where(eq(usersTable.id, id))
+      .returning({ id: usersTable.id, isPro: usersTable.isPro });
+    res.json({ ...updated, wasPro: target.isPro });
   },
 );
 

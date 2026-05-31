@@ -14,7 +14,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth";
 import { useLocation, Link } from "wouter";
-import { Camera, Upload, Check, Globe, Gift, Copy, Share2 } from "lucide-react";
+import { Camera, Upload, Check, Globe, Gift, Copy, Share2, Star, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useListCurrencies } from "@workspace/api-client-react";
@@ -401,6 +401,53 @@ export function ProfilePage() {
             View who joined through your link →
           </Link>
         </div>
+
+        {/* Go Pro / Pro status card */}
+        {!(userProfile as { isPro?: boolean } | undefined)?.isPro ? (
+          <div className="rounded-xl border-2 border-amber-200 bg-amber-50/40 p-4 space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+                <Star className="w-5 h-5 text-amber-600" />
+              </div>
+              <div className="flex-1">
+                <div className="font-semibold text-amber-900">Unlock Pro — free forever</div>
+                <div className="text-xs text-amber-700">Invite 3 friends and get Pro automatically</div>
+              </div>
+            </div>
+            <ul className="space-y-1.5">
+              {[
+                "Unlimited daily expenses (free plan: 5/day)",
+                "Priority support",
+                "Pro badge on your profile",
+              ].map((benefit) => (
+                <li key={benefit} className="flex items-center gap-2 text-xs text-amber-800">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
+                  {benefit}
+                </li>
+              ))}
+            </ul>
+            <Link
+              href="/my-referrals"
+              className="flex items-center justify-center gap-2 text-sm font-medium text-amber-700 bg-amber-100 hover:bg-amber-200 transition-colors rounded-lg py-2"
+            >
+              <Star className="w-4 h-4" /> See your referral progress →
+            </Link>
+          </div>
+        ) : (
+          <div className="rounded-xl border-2 border-amber-200 bg-amber-50/40 p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+                <Star className="w-5 h-5 text-amber-600" />
+              </div>
+              <div className="flex-1">
+                <div className="font-semibold text-amber-900 flex items-center gap-1.5">
+                  <Star className="w-4 h-4 text-amber-500" /> You're on Pro
+                </div>
+                <div className="text-xs text-amber-700">Unlimited expenses and all Pro features are unlocked</div>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="pt-4 border-t">
           <Button variant="destructive" onClick={handleSignOut} className="w-full">

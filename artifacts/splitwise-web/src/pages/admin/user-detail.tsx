@@ -4,7 +4,7 @@ import { Link, useParams } from "wouter";
 import { adminApi } from "@/lib/admin-api";
 import { useAuth } from "@/lib/auth";
 import { AdminLayout } from "./layout";
-import { ArrowLeft, Shield, ShieldOff, Loader2, MailCheck, MailWarning, LogOut } from "lucide-react";
+import { ArrowLeft, Shield, ShieldOff, Loader2, MailCheck, MailWarning, LogOut, Star, StarOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { resolveAvatarUrl } from "@/lib/avatar-presets";
 
@@ -18,6 +18,8 @@ export function AdminUserDetailPage() {
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [logoutMessage, setLogoutMessage] = useState<string | null>(null);
   const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [proMessage, setProMessage] = useState<string | null>(null);
+  const [proError, setProError] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin", "user", userId],
@@ -65,6 +67,26 @@ export function AdminUserDetailPage() {
       setLogoutMessage(null);
       setLogoutError(err.message);
     },
+  });
+
+  const grantPro = useMutation({
+    mutationFn: () => adminApi.grantPro(userId),
+    onSuccess: (res) => {
+      setProError(null);
+      setProMessage(res.alreadyPro ? "User was already Pro." : `Pro plan granted to ${data?.user.name ?? "user"}.`);
+      queryClient.invalidateQueries({ queryKey: ["admin", "user", userId] });
+    },
+    onError: (err: Error) => { setProMessage(null); setProError(err.message); },
+  });
+
+  const revokePro = useMutation({
+    mutationFn: () => adminApi.revokePro(userId),
+    onSuccess: (res) => {
+      setProError(null);
+      setProMessage(res.wasPro ? `Pro plan revoked from ${data?.user.name ?? "user"}.` : "User was not Pro.");
+      queryClient.invalidateQueries({ queryKey: ["admin", "user", userId] });
+    },
+    onError: (err: Error) => { setProMessage(null); setProError(err.message); },
   });
 
   const onForceLogout = () => {
@@ -135,6 +157,15 @@ export function AdminUserDetailPage() {
             {user.role === "superadmin" && (
               <span className="inline-flex items-center gap-1 text-xs bg-primary/10 text-primary px-2 py-0.5 rounded">
                 <Shield className="w-3 h-3" /> superadmin
+              </span>
+            )}
+            {user.isPro && (
+              <span
+                className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded font-medium"
+                style={{ backgroundColor: "#f59e0b22", color: "#b45309" }}
+                title={user.proGrantedAt ? `Pro since ${new Date(user.proGrantedAt).toLocaleDateString()}` : "Pro user"}
+              >
+                <Star className="w-3 h-3" /> Pro
               </span>
             )}
             {user.emailVerifiedAt ? (
@@ -211,6 +242,29 @@ export function AdminUserDetailPage() {
             )}
             Force logout
           </Button>
+          {user.isPro ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => { if (window.confirm(`Revoke Pro plan from ${user.name}?`)) revokePro.mutate(); }}
+              disabled={revokePro.isPending}
+              className="border-amber-300 text-amber-700 hover:bg-amber-50"
+            >
+              {revokePro.isPending ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <StarOff className="w-4 h-4 mr-1" />}
+              Revoke Pro
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => { if (window.confirm(`Grant Pro plan to ${user.name}?`)) grantPro.mutate(); }}
+              disabled={grantPro.isPending}
+              className="border-amber-400 text-amber-700 hover:bg-amber-50"
+            >
+              {grantPro.isPending ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Star className="w-4 h-4 mr-1" />}
+              Grant Pro
+            </Button>
+          )}
         </div>
       </div>
       {roleError && (
@@ -250,6 +304,19 @@ export function AdminUserDetailPage() {
           }}
         >
           {logoutMessage}
+        </div>
+      )}
+      {proError && (
+        <div className="mb-4 text-sm text-destructive bg-destructive/10 border border-destructive/30 rounded p-2">
+          {proError}
+        </div>
+      )}
+      {proMessage && (
+        <div
+          className="mb-4 text-sm border rounded p-2"
+          style={{ backgroundColor: "#f59e0b11", borderColor: "#f59e0b44", color: "#b45309" }}
+        >
+          {proMessage}
         </div>
       )}
 

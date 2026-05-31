@@ -55,6 +55,8 @@ router.get("/users/me", requireAuth, async (req, res): Promise<void> => {
       ? user.emailVerifiedAt.toISOString()
       : null,
     requireEmailVerification,
+    isPro: user.isPro ?? false,
+    proGrantedAt: user.proGrantedAt ? user.proGrantedAt.toISOString() : null,
   });
 });
 

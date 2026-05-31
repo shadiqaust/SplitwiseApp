@@ -32,6 +32,8 @@ export interface AdminUser {
   role: "user" | "superadmin";
   emailVerifiedAt: string | null;
   createdAt: string;
+  isPro?: boolean;
+  proGrantedAt?: string | null;
 }
 
 export interface AdminCurrency {
@@ -182,6 +184,16 @@ export const adminApi = {
     adminFetch<{ ok: boolean; messageId?: string; error?: string }>(
       "/admin/settings/smtp/test",
       { method: "POST", body: JSON.stringify({ to }) },
+    ),
+  grantPro: (id: string) =>
+    adminFetch<{ id: string; isPro: boolean; proGrantedAt: string | null; alreadyPro: boolean }>(
+      `/admin/users/${id}/grant-pro`,
+      { method: "POST" },
+    ),
+  revokePro: (id: string) =>
+    adminFetch<{ id: string; isPro: boolean; wasPro: boolean }>(
+      `/admin/users/${id}/revoke-pro`,
+      { method: "POST" },
     ),
 };
 

@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, integer, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, integer, boolean, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { currenciesTable } from "./currencies";
@@ -34,6 +34,12 @@ export const usersTable = pgTable("users", {
   // user. Tokens carry the version they were issued at; requireAuth rejects
   // any token whose version is below the current row value.
   tokenVersion: integer("token_version").notNull().default(0),
+  // Pro plan: granted via referral milestone (3 referrals) or manually by a
+  // superadmin. Pro users have unlimited daily expense creation; free users
+  // are capped at 5 per day.
+  isPro: boolean("is_pro").notNull().default(false),
+  proGrantedAt: timestamp("pro_granted_at"),
+  proGrantedBy: uuid("pro_granted_by").references((): AnyPgColumn => usersTable.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

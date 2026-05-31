@@ -6,7 +6,7 @@ import {
   usersTable,
   emailVerificationTokensTable,
 } from "@workspace/db";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNull, sql } from "drizzle-orm";
 import { signToken } from "../lib/jwt";
 import { z } from "zod";
 import { isSupportedCurrency } from "../lib/currencies.js";
@@ -164,6 +164,20 @@ router.post("/auth/register", async (req, res): Promise<void> => {
       ...(autoVerifiedAt ? { emailVerifiedAt: autoVerifiedAt } : {}),
     })
     .returning();
+
+  // Auto-grant Pro to the referrer when they hit 3 successful referrals.
+  if (referrerId) {
+    const [{ refCount = 0 } = {}] = await db
+      .select({ refCount: count() })
+      .from(usersTable)
+      .where(eq(usersTable.referrerId, referrerId));
+    if (Number(refCount) >= 3) {
+      await db
+        .update(usersTable)
+        .set({ isPro: true, proGrantedAt: new Date() })
+        .where(and(eq(usersTable.id, referrerId), eq(usersTable.isPro, false)));
+    }
+  }
 
   // Only send a verification email when verification is actually required.
   let emailResult: { delivered: boolean; reason?: string } = { delivered: false, reason: "Verification disabled" };

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, desc, inArray, and, or, isNull } from "drizzle-orm";
+import { eq, desc, inArray, and, or, isNull, count, gte } from "drizzle-orm";
 import {
   db,
   expensesTable,
@@ -26,6 +26,29 @@ import {
 } from "@workspace/api-zod";
 import { createNotifications, getActorName, getGroupName } from "../lib/notifications";
 import { isSupportedCurrency } from "../lib/currencies.js";
+
+// Returns true when a free-plan user has hit the 5-expense-per-day cap.
+// Pro users always return false (no cap).
+async function isDailyLimitReached(userId: string): Promise<boolean> {
+  const [user] = await db
+    .select({ isPro: usersTable.isPro })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId));
+  if (user?.isPro) return false;
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const [{ todayCount = 0 } = {}] = await db
+    .select({ todayCount: count() })
+    .from(expensesTable)
+    .where(
+      and(
+        eq(expensesTable.paidByUserId, userId),
+        isNull(expensesTable.deletedAt),
+        gte(expensesTable.createdAt, startOfToday),
+      ),
+    );
+  return Number(todayCount) >= 5;
+}
 
 function toDateString(value: string): string {
   const d = new Date(value);
@@ -459,6 +482,13 @@ router.post(
   requireVerifiedEmail,
   async (req, res): Promise<void> => {
     const me = req.dbUserId!;
+    if (await isDailyLimitReached(me)) {
+      res.status(429).json({
+        error: "Free plan limit: you can add up to 5 expenses per day. Upgrade to Pro for unlimited expenses.",
+        code: "DAILY_LIMIT_REACHED",
+      });
+      return;
+    }
     const parsed = CreateFriendExpenseBody.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.message });
@@ -638,6 +668,13 @@ router.post(
   requireGroupMember(),
   async (req, res): Promise<void> => {
     const groupId = req.authorizedGroupId!;
+    if (await isDailyLimitReached(req.dbUserId!)) {
+      res.status(429).json({
+        error: "Free plan limit: you can add up to 5 expenses per day. Upgrade to Pro for unlimited expenses.",
+        code: "DAILY_LIMIT_REACHED",
+      });
+      return;
+    }
     const parsed = CreateExpenseBody.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.message });

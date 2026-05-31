@@ -10,6 +10,7 @@ import {
   TrendingUp,
   CheckCircle2,
   ChevronDown,
+  Star,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -304,6 +305,70 @@ export function LandingPage() {
                     </span>
                   </div>
                 ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Free vs Pro */}
+        <section className="bg-white py-20 sm:py-28">
+          <div className="mx-auto max-w-5xl px-6">
+            <div className="text-center mb-12">
+              <h2 className="text-3xl sm:text-4xl font-bold text-neutral-900">
+                Simple, transparent pricing
+              </h2>
+              <p className="mt-4 text-lg text-neutral-500 max-w-xl mx-auto">
+                Splitix is free forever. Unlock Pro by inviting 3 friends — no credit card, no subscriptions, ever.
+              </p>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-6 max-w-3xl mx-auto">
+              {/* Free tier */}
+              <div className="rounded-2xl border border-neutral-200 p-8">
+                <div className="text-sm font-semibold text-neutral-400 uppercase tracking-wider mb-2">Free</div>
+                <div className="text-4xl font-bold text-neutral-900 mb-1">$0</div>
+                <div className="text-sm text-neutral-400 mb-6">Forever free, no card needed</div>
+                <ul className="space-y-3">
+                  {[
+                    "Unlimited groups & friends",
+                    "Multi-currency support",
+                    "Settle-up & payment tracking",
+                    "Activity feed & notifications",
+                    "Up to 5 expenses per day",
+                  ].map((item) => (
+                    <li key={item} className="flex items-center gap-3 text-neutral-600 text-sm">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {/* Pro tier */}
+              <div className="rounded-2xl border-2 border-amber-400 bg-gradient-to-b from-amber-50/60 to-white p-8 relative overflow-hidden">
+                <div className="absolute top-4 right-4 bg-amber-400 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide">
+                  Most popular
+                </div>
+                <div className="text-sm font-semibold text-amber-600 uppercase tracking-wider mb-2 flex items-center gap-1">
+                  <Star className="w-3.5 h-3.5" /> Pro
+                </div>
+                <div className="text-4xl font-bold text-neutral-900 mb-1">Free</div>
+                <div className="text-sm text-amber-600 font-medium mb-6">Invite 3 friends to unlock</div>
+                <ul className="space-y-3">
+                  {[
+                    "Everything in Free",
+                    "Unlimited daily expenses",
+                    "Priority support",
+                    "Pro badge on your profile",
+                    "Early access to new features",
+                  ].map((item) => (
+                    <li key={item} className="flex items-center gap-3 text-neutral-600 text-sm">
+                      <CheckCircle2 className="w-4 h-4 text-amber-500 flex-shrink-0" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-6 text-xs text-amber-700 bg-amber-100 rounded-lg px-3 py-2 text-center">
+                  No credit card required — ever.
+                </div>
               </div>
             </div>
           </div>
