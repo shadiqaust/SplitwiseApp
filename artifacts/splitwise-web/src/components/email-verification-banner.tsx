@@ -13,12 +13,11 @@ export function EmailVerificationBanner({ className }: { className?: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const [isError, setIsError] = useState(false);
 
-  const verifiedAt =
-    (me as { emailVerifiedAt?: string | null } | undefined)?.emailVerifiedAt ??
-    user?.emailVerifiedAt ??
-    null;
+  const meData = me as { emailVerifiedAt?: string | null; requireEmailVerification?: boolean } | undefined;
+  const verifiedAt = meData?.emailVerifiedAt ?? user?.emailVerifiedAt ?? null;
+  const verificationRequired = meData?.requireEmailVerification ?? true;
 
-  if (!user || verifiedAt || dismissed) return null;
+  if (!user || verifiedAt || !verificationRequired || dismissed) return null;
 
   async function handleResend() {
     setSending(true);

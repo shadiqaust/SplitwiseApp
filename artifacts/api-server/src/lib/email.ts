@@ -36,6 +36,7 @@ export async function upsertSmtpSettings(
         fromAddress: patch.fromAddress ?? "",
         fromName: patch.fromName ?? "Splitix",
         appPublicUrl: patch.appPublicUrl ?? "",
+        requireEmailVerification: patch.requireEmailVerification ?? true,
       })
       .returning();
     return row!;

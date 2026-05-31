@@ -46,11 +46,15 @@ router.get("/users/me", requireAuth, async (req, res): Promise<void> => {
   // isn't yet part of the OpenAPI schema). Pass everything else through the
   // existing zod shape to keep the contract stable.
   const base = GetMeResponse.parse(user);
+  const { getSmtpSettings } = await import("../lib/email");
+  const smtpSettings = await getSmtpSettings();
+  const requireEmailVerification = smtpSettings?.requireEmailVerification ?? true;
   res.json({
     ...base,
     emailVerifiedAt: user.emailVerifiedAt
       ? user.emailVerifiedAt.toISOString()
       : null,
+    requireEmailVerification,
   });
 });
 

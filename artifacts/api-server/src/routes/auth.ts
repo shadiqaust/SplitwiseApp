@@ -14,6 +14,7 @@ import {
   sendMail,
   renderVerifyEmail,
   getAppPublicUrl,
+  getSmtpSettings,
 } from "../lib/email";
 import { logger } from "../lib/logger";
 import { requireAuth } from "../middlewares/requireAuth";
@@ -144,6 +145,13 @@ router.post("/auth/register", async (req, res): Promise<void> => {
 
   const passwordHash = await bcrypt.hash(password, 12);
   const role = isSuperadminEmail(email) ? "superadmin" : "user";
+
+  // If email verification is disabled by the admin, mark the new user as
+  // already verified so they can use the app immediately without any gate.
+  const smtpSettings = await getSmtpSettings();
+  const verificationRequired = smtpSettings?.requireEmailVerification ?? true;
+  const autoVerifiedAt = verificationRequired ? undefined : new Date();
+
   const [user] = await db
     .insert(usersTable)
     .values({
@@ -153,18 +161,19 @@ router.post("/auth/register", async (req, res): Promise<void> => {
       role,
       ...(defaultCurrency ? { defaultCurrency } : {}),
       ...(referrerId ? { referrerId } : {}),
+      ...(autoVerifiedAt ? { emailVerifiedAt: autoVerifiedAt } : {}),
     })
     .returning();
 
-  // Fire off the verification email. We don't fail registration if SMTP is
-  // misconfigured — we just surface a flag so the client can show a "couldn't
-  // send, please retry" notice. Superadmins can still verify by editing the
-  // DB directly if needed.
-  const emailResult = await issueVerificationEmail({
-    id: user.id,
-    name: user.name,
-    email: user.email,
-  });
+  // Only send a verification email when verification is actually required.
+  let emailResult: { delivered: boolean; reason?: string } = { delivered: false, reason: "Verification disabled" };
+  if (verificationRequired) {
+    emailResult = await issueVerificationEmail({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+    });
+  }
 
   const token = signToken({ userId: user.id, tokenVersion: user.tokenVersion ?? 0 });
   res.status(201).json({
