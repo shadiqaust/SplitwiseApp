@@ -75,8 +75,10 @@ router.get("/dashboard/summary", requireAuth, async (req, res): Promise<void> =>
     const groupNet = groupOwed - groupIOwe;
     if (groupNet > 0) totalOwed += groupNet;
     else if (groupNet < 0) totalIOwe += -groupNet;
-    if (groupNet > 0) bumpCurrency(group.currency, groupNet, 0);
-    else if (groupNet < 0) bumpCurrency(group.currency, 0, -groupNet);
+    for (const [cur, amount] of byCurrencyGroup.entries()) {
+      if (amount > 0) bumpCurrency(cur, amount, 0);
+      else if (amount < 0) bumpCurrency(cur, 0, -amount);
+    }
 
     const groupBalances = Array.from(byCurrencyGroup.entries())
       .map(([currency, amount]) => ({ currency, amount: Math.round(amount * 100) / 100 }))
