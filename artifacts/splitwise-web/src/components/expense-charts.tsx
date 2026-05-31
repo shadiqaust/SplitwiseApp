@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   BarChart,
   Bar,
@@ -10,6 +10,13 @@ import {
   ReferenceLine,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { formatCurrency } from "@/lib/format";
 
 function compact(n: number) {
@@ -27,9 +34,35 @@ const tooltipStyle = {
   color: "hsl(var(--popover-foreground))",
 };
 
+// ── Currency picker shown in card header when >1 currency ─────────────────────
+
+function CurrencyPicker({
+  currencies,
+  value,
+  onChange,
+}: {
+  currencies: string[];
+  value: string;
+  onChange: (c: string) => void;
+}) {
+  if (currencies.length <= 1) return null;
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className="h-7 w-24 text-xs border-none shadow-none bg-muted px-2 focus:ring-0">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {currencies.map((c) => (
+          <SelectItem key={c} value={c} className="text-xs">
+            {c}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 // ── Monthly Spending Bar Chart ─────────────────────────────────────────────────
-// Groups by the expense's own `currency` field (falls back to defaultCurrency).
-// Renders one chart card per distinct currency so amounts are never mixed.
 
 export interface SpendableExpense {
   date?: string | Date | null;
@@ -49,7 +82,6 @@ export function MonthlySpendChart({
 }) {
   const byCurrency = useMemo(() => {
     const fmt = new Intl.DateTimeFormat("en-US", { month: "short" });
-    // currency → (monthKey → total)
     const currMap = new Map<string, Map<string, number>>();
 
     for (const e of expenses) {
@@ -76,39 +108,40 @@ export function MonthlySpendChart({
   }, [expenses, defaultCurrency]);
 
   const nonEmpty = byCurrency.filter((c) => c.data.length > 0);
+  const currencies = nonEmpty.map((c) => c.currency);
+  const [selected, setSelected] = useState<string>("");
+  const activeCur = (currencies.includes(selected) ? selected : currencies[0]) ?? "";
+  const activeData = nonEmpty.find((c) => c.currency === activeCur)?.data ?? [];
+
   if (nonEmpty.length === 0) return null;
 
   return (
-    <>
-      {nonEmpty.map(({ currency, data }) => (
-        <Card key={currency}>
-          <CardHeader className="pb-2 pt-4 px-4">
-            <CardTitle className="text-sm font-medium text-muted-foreground tracking-wide">
-              Monthly Spending · {currency}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-2 pb-4">
-            <ResponsiveContainer width="100%" height={height}>
-              <BarChart data={data} margin={{ top: 4, right: 8, left: -10, bottom: 0 }}>
-                <XAxis dataKey="label" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={compact} />
-                <Tooltip
-                  formatter={(v: number) => [formatCurrency(v, currency), "Spent"]}
-                  contentStyle={tooltipStyle}
-                  cursor={{ fill: "hsl(var(--muted))" }}
-                />
-                <Bar dataKey="amount" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      ))}
-    </>
+    <Card>
+      <CardHeader className="pb-2 pt-4 px-4 flex-row items-center justify-between space-y-0">
+        <CardTitle className="text-sm font-medium text-muted-foreground tracking-wide">
+          Monthly Spending
+        </CardTitle>
+        <CurrencyPicker currencies={currencies} value={activeCur} onChange={setSelected} />
+      </CardHeader>
+      <CardContent className="px-2 pb-4">
+        <ResponsiveContainer width="100%" height={height}>
+          <BarChart data={activeData} margin={{ top: 4, right: 8, left: -10, bottom: 0 }}>
+            <XAxis dataKey="label" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={compact} />
+            <Tooltip
+              formatter={(v: number) => [formatCurrency(v, activeCur), "Spent"]}
+              contentStyle={tooltipStyle}
+              cursor={{ fill: "hsl(var(--muted))" }}
+            />
+            <Bar dataKey="amount" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </CardContent>
+    </Card>
   );
 }
 
 // ── Net Balance Bar Chart ──────────────────────────────────────────────────────
-// Single-currency horizontal bar chart. Positive = they owe you, negative = you owe.
 
 export interface BalanceEntry {
   name: string;
@@ -133,7 +166,7 @@ export function NetBalanceChart({
     <Card>
       <CardHeader className="pb-2 pt-4 px-4">
         <CardTitle className="text-sm font-medium text-muted-foreground tracking-wide">
-          {label} · {currency}
+          {label}
         </CardTitle>
       </CardHeader>
       <CardContent className="px-2 pb-4">
@@ -179,9 +212,7 @@ export function NetBalanceChart({
   );
 }
 
-// ── Multi-currency friend balance charts ───────────────────────────────────────
-// Accepts an array of { name, balances: { currency, amount }[] } and renders
-// one NetBalanceChart per distinct currency. Used in non-group & friend detail.
+// ── Multi-currency friend balance chart (single card + currency picker) ────────
 
 export interface FriendWithBalances {
   name: string;
@@ -190,7 +221,7 @@ export interface FriendWithBalances {
 
 export function FriendCurrencyBalanceCharts({
   friends,
-  label,
+  label = "Balance Overview",
 }: {
   friends: FriendWithBalances[];
   label?: string;
@@ -207,19 +238,70 @@ export function FriendCurrencyBalanceCharts({
     return [...map.entries()];
   }, [friends]);
 
+  const currencies = byCurrency.map(([c]) => c);
+  const [selected, setSelected] = useState<string>("");
+  const activeCur = (currencies.includes(selected) ? selected : currencies[0]) ?? "";
+  const activeEntries = byCurrency.find(([c]) => c === activeCur)?.[1] ?? [];
+
   if (byCurrency.length === 0) return null;
 
+  const data = activeEntries.filter((e) => Math.abs(e.amount) >= 0.01);
+  if (data.length === 0) return null;
+
+  const max = Math.max(...data.map((d) => Math.abs(d.amount)));
+
   return (
-    <>
-      {byCurrency.map(([currency, entries]) => (
-        <NetBalanceChart key={currency} entries={entries} currency={currency} label={label} />
-      ))}
-    </>
+    <Card>
+      <CardHeader className="pb-2 pt-4 px-4 flex-row items-center justify-between space-y-0">
+        <CardTitle className="text-sm font-medium text-muted-foreground tracking-wide">
+          {label}
+        </CardTitle>
+        <CurrencyPicker currencies={currencies} value={activeCur} onChange={setSelected} />
+      </CardHeader>
+      <CardContent className="px-2 pb-4">
+        <ResponsiveContainer width="100%" height={Math.max(100, data.length * 52)}>
+          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 56, left: 4, bottom: 0 }}>
+            <XAxis
+              type="number"
+              domain={[-max * 1.2, max * 1.2]}
+              tick={{ fontSize: 11 }}
+              axisLine={false}
+              tickLine={false}
+              tickFormatter={compact}
+            />
+            <YAxis
+              type="category"
+              dataKey="name"
+              tick={{ fontSize: 12 }}
+              axisLine={false}
+              tickLine={false}
+              width={76}
+            />
+            <Tooltip
+              formatter={(v: number) => [
+                formatCurrency(Math.abs(v), activeCur),
+                v >= 0 ? "Owes you" : "You owe",
+              ]}
+              contentStyle={tooltipStyle}
+              cursor={{ fill: "hsl(var(--muted))" }}
+            />
+            <ReferenceLine x={0} stroke="hsl(var(--border))" strokeWidth={1.5} />
+            <Bar dataKey="amount" radius={4} maxBarSize={28}>
+              {data.map((e, i) => (
+                <Cell
+                  key={i}
+                  fill={e.amount >= 0 ? "hsl(142.1 76.2% 36.3%)" : "hsl(0 84.2% 60.2%)"}
+                />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </CardContent>
+    </Card>
   );
 }
 
-// ── Group Member Net Balance Chart ────────────────────────────────────────────
-// One chart per currency. Computes each member's net position from pairwise data.
+// ── Group Member Net Balance Chart (single card + currency picker) ─────────────
 
 interface RawBalance {
   fromUserId: string;
@@ -260,11 +342,65 @@ export function GroupNetBalanceChart({
     });
   }, [balanceGroups, myUserId]);
 
+  const currencies = charts.map((c) => c.currency);
+  const [selected, setSelected] = useState<string>("");
+  const activeCur = (currencies.includes(selected) ? selected : currencies[0]) ?? "";
+  const activeEntries = charts.find((c) => c.currency === activeCur)?.entries ?? [];
+
+  if (charts.length === 0) return null;
+
+  const data = activeEntries.filter((e) => Math.abs(e.amount) >= 0.01);
+  if (data.length === 0) return null;
+
+  const max = Math.max(...data.map((d) => Math.abs(d.amount)));
+
   return (
-    <>
-      {charts.map(({ currency, entries }) => (
-        <NetBalanceChart key={currency} entries={entries} currency={currency} />
-      ))}
-    </>
+    <Card>
+      <CardHeader className="pb-2 pt-4 px-4 flex-row items-center justify-between space-y-0">
+        <CardTitle className="text-sm font-medium text-muted-foreground tracking-wide">
+          Balance Overview
+        </CardTitle>
+        <CurrencyPicker currencies={currencies} value={activeCur} onChange={setSelected} />
+      </CardHeader>
+      <CardContent className="px-2 pb-4">
+        <ResponsiveContainer width="100%" height={Math.max(100, data.length * 52)}>
+          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 56, left: 4, bottom: 0 }}>
+            <XAxis
+              type="number"
+              domain={[-max * 1.2, max * 1.2]}
+              tick={{ fontSize: 11 }}
+              axisLine={false}
+              tickLine={false}
+              tickFormatter={compact}
+            />
+            <YAxis
+              type="category"
+              dataKey="name"
+              tick={{ fontSize: 12 }}
+              axisLine={false}
+              tickLine={false}
+              width={76}
+            />
+            <Tooltip
+              formatter={(v: number) => [
+                formatCurrency(Math.abs(v), activeCur),
+                v >= 0 ? "Owes you" : "You owe",
+              ]}
+              contentStyle={tooltipStyle}
+              cursor={{ fill: "hsl(var(--muted))" }}
+            />
+            <ReferenceLine x={0} stroke="hsl(var(--border))" strokeWidth={1.5} />
+            <Bar dataKey="amount" radius={4} maxBarSize={28}>
+              {data.map((e, i) => (
+                <Cell
+                  key={i}
+                  fill={e.amount >= 0 ? "hsl(142.1 76.2% 36.3%)" : "hsl(0 84.2% 60.2%)"}
+                />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </CardContent>
+    </Card>
   );
 }
