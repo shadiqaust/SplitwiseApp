@@ -198,26 +198,24 @@ export default function FriendsScreen() {
   function showFriendOptions(friend: Friend) {
     const options: { text: string; onPress: () => void; style?: "destructive" | "cancel" | "default" }[] = [];
 
-    if (friend.isDirect) {
-      options.push({
-        text: "Remove friend",
-        style: "destructive",
-        onPress: () => {
-          Alert.alert(
-            "Remove friend",
-            `Remove ${friend.name} from your friends list?`,
-            [
-              { text: "Cancel", style: "cancel" },
-              {
-                text: "Remove",
-                style: "destructive",
-                onPress: () => removeMutation.mutate(friend.id),
-              },
-            ],
-          );
-        },
-      });
-    }
+    options.push({
+      text: "Remove from list",
+      style: "destructive",
+      onPress: () => {
+        Alert.alert(
+          "Remove from list",
+          `${friend.name} will be removed from your friends list.`,
+          [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "Remove",
+              style: "destructive",
+              onPress: () => removeMutation.mutate(friend.id),
+            },
+          ],
+        );
+      },
+    });
 
     options.push({
       text: "Block",

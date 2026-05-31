@@ -288,15 +288,13 @@ function FriendActions({ friend, onAddExpense, onSettle }: {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-            {friend.isDirect && (
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive gap-2"
-                onClick={() => setConfirm({ type: "remove", friend })}
-              >
-                <UserMinus className="w-4 h-4" /> Remove friend
-              </DropdownMenuItem>
-            )}
-            {friend.isDirect && <DropdownMenuSeparator />}
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive gap-2"
+              onClick={() => setConfirm({ type: "remove", friend })}
+            >
+              <UserMinus className="w-4 h-4" /> Remove from list
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem
               className="text-destructive focus:text-destructive gap-2"
               onClick={() => setConfirm({ type: "block", friend })}

@@ -35,11 +35,32 @@ async function getBlockedIds(me: string): Promise<Set<string>> {
   return ids;
 }
 
+// Returns the set of user IDs that `me` has explicitly removed (deletedAt set, not blocked).
+// These should be hidden even from group-based connections.
+async function getRemovedIds(me: string): Promise<Set<string>> {
+  const rows = await db
+    .select()
+    .from(friendshipsTable)
+    .where(
+      and(
+        isNotNull(friendshipsTable.deletedAt),
+        isNull(friendshipsTable.blockedAt),
+        or(eq(friendshipsTable.userId, me), eq(friendshipsTable.friendId, me)),
+      ),
+    );
+  const ids = new Set<string>();
+  for (const r of rows) {
+    ids.add(r.userId === me ? r.friendId : r.userId);
+  }
+  return ids;
+}
+
 // Compute friend list for the current user.
 // Friends = people in shared groups OR directly added via friendships table.
 // netBalance: positive → friend owes me, negative → I owe friend.
 async function buildFriendList(me: string) {
-  const blockedIds = await getBlockedIds(me);
+  const [blockedIds, removedIds] = await Promise.all([getBlockedIds(me), getRemovedIds(me)]);
+  const excludedIds = new Set([...blockedIds, ...removedIds]);
 
   // ── 1. Group-based connections ─────────────────────────────────────────────
   const myMemberships = await db
@@ -59,7 +80,7 @@ async function buildFriendList(me: string) {
       .where(and(inArray(groupMembersTable.groupId, myGroupIds), ne(groupMembersTable.userId, me), isNull(groupMembersTable.deletedAt)));
 
     for (const m of otherMembers) {
-      if (blockedIds.has(m.userId)) continue;
+      if (excludedIds.has(m.userId)) continue;
       groupFriendIds.add(m.userId);
       if (!friendGroupsMap.has(m.userId)) friendGroupsMap.set(m.userId, new Set());
       friendGroupsMap.get(m.userId)!.add(m.groupId);
@@ -589,7 +610,7 @@ router.post("/friends", requireVerifiedEmail, async (req, res): Promise<void> =>
   res.status(201).json({ ok: true });
 });
 
-// DELETE /friends/:friendId  — remove (soft-delete)
+// DELETE /friends/:friendId  — remove (soft-delete, works for both direct and group-only friends)
 router.delete("/friends/:friendId", requireVerifiedEmail, async (req, res): Promise<void> => {
   const me = req.dbUserId!;
   const friendId = String(req.params.friendId);
@@ -598,18 +619,33 @@ router.delete("/friends/:friendId", requireVerifiedEmail, async (req, res): Prom
     return;
   }
 
-  await db
-    .update(friendshipsTable)
-    .set({ deletedAt: new Date() })
+  const now = new Date();
+
+  // Try to soft-delete an existing row (either direction)
+  const [existing] = await db
+    .select()
+    .from(friendshipsTable)
     .where(
-      and(
-        isNull(friendshipsTable.deletedAt),
-        or(
-          and(eq(friendshipsTable.userId, me), eq(friendshipsTable.friendId, friendId)),
-          and(eq(friendshipsTable.userId, friendId), eq(friendshipsTable.friendId, me)),
-        ),
+      or(
+        and(eq(friendshipsTable.userId, me), eq(friendshipsTable.friendId, friendId)),
+        and(eq(friendshipsTable.userId, friendId), eq(friendshipsTable.friendId, me)),
       ),
-    );
+    )
+    .limit(1);
+
+  if (existing) {
+    await db
+      .update(friendshipsTable)
+      .set({ deletedAt: now, blockedAt: null })
+      .where(eq(friendshipsTable.id, existing.id));
+  } else {
+    // Group-only friend — insert an explicit exclusion row so they are hidden from the list
+    await db.insert(friendshipsTable).values({
+      userId: me,
+      friendId,
+      deletedAt: now,
+    });
+  }
 
   res.json({ ok: true });
 });
