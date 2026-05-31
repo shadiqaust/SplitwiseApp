@@ -257,29 +257,31 @@ function FriendActions({ friend, onAddExpense, onSettle }: {
 
   return (
     <>
-      <div className="flex flex-row sm:flex-col gap-1.5 sm:shrink-0 items-center">
+      <div className="flex flex-row gap-1 shrink-0 items-center">
         <Button
-          size="sm"
+          size="icon"
           variant="outline"
-          className="flex-1 sm:flex-none"
+          className="h-8 w-8"
+          title="Add expense"
           onClick={(e) => { e.stopPropagation(); onAddExpense(); }}
         >
-          <Plus className="w-4 h-4 mr-1" /> Add expense
+          <Plus className="w-4 h-4" />
         </Button>
         <Button
-          size="sm"
+          size="icon"
           variant="outline"
-          className="flex-1 sm:flex-none"
+          className="h-8 w-8"
+          title="Settle up"
           onClick={(e) => { e.stopPropagation(); onSettle(); }}
         >
-          <HandCoins className="w-4 h-4 mr-1" /> Settle up
+          <HandCoins className="w-4 h-4" />
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               size="icon"
-              variant="ghost"
-              className="h-8 w-8 shrink-0"
+              variant="outline"
+              className="h-8 w-8"
               onClick={(e) => e.stopPropagation()}
             >
               <MoreHorizontal className="w-4 h-4" />
