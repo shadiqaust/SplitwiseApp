@@ -19,6 +19,7 @@ import {
 } from "@workspace/api-client-react";
 
 import { MonthlySpendChart, FriendCurrencyBalanceCharts } from "@/components/expense-charts";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -408,33 +409,44 @@ export function FriendDetailPage() {
           />
         )}
 
-        {/* Charts section */}
-        {data && myId && (
-          <div className="px-5 pt-4 grid gap-3 sm:grid-cols-2">
-            <MonthlySpendChart
-              expenses={data.expenses}
-              defaultCurrency={data.balances[0]?.currency ?? "USD"}
-              height={140}
-            />
-            <FriendCurrencyBalanceCharts
-              friends={[{ name: friend?.name ?? "Friend", balances: data.balances }]}
-            />
-          </div>
-        )}
-
-        {/* Activity timeline */}
+        {/* Tabs: Activity / Charts */}
         <div className="px-5 pt-3">
-          {!isLoading && activity.length === 0 ? (
-            <div className="text-center py-12 px-4 border rounded-xl bg-card mt-4">
-              <p className="text-lg font-semibold mb-1">No activity yet</p>
-              <p className="text-sm text-muted-foreground">
-                Add an expense or record a payment with{" "}
-                {friend?.name ?? "this friend"} to get started.
-              </p>
-            </div>
-          ) : (
-            <Timeline rows={activity} />
-          )}
+          <Tabs defaultValue="activity">
+            <TabsList className="mb-3">
+              <TabsTrigger value="activity">Activity</TabsTrigger>
+              <TabsTrigger value="charts">Charts</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="activity">
+              {!isLoading && activity.length === 0 ? (
+                <div className="text-center py-12 px-4 border rounded-xl bg-card mt-4">
+                  <p className="text-lg font-semibold mb-1">No activity yet</p>
+                  <p className="text-sm text-muted-foreground">
+                    Add an expense or record a payment with{" "}
+                    {friend?.name ?? "this friend"} to get started.
+                  </p>
+                </div>
+              ) : (
+                <Timeline rows={activity} />
+              )}
+            </TabsContent>
+
+            <TabsContent value="charts" className="space-y-3">
+              {data && myId ? (
+                <>
+                  <MonthlySpendChart
+                    expenses={data.expenses}
+                    defaultCurrency={data.balances[0]?.currency ?? "USD"}
+                  />
+                  <FriendCurrencyBalanceCharts
+                    friends={[{ name: friend?.name ?? "Friend", balances: data.balances }]}
+                  />
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-8">No data yet.</p>
+              )}
+            </TabsContent>
+          </Tabs>
         </div>
       </div>
     </Layout>

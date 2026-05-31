@@ -328,15 +328,15 @@ export function NonGroupExpensesPage() {
           </div>
         ) : (
           <Tabs defaultValue="activity" className="space-y-4">
-            <TabsList className="grid grid-cols-2 w-full max-w-sm">
+            <TabsList className="grid grid-cols-3 w-full max-w-sm">
               <TabsTrigger value="activity">Activity</TabsTrigger>
               <TabsTrigger value="balances">
                 Balances{friends.length ? ` (${friends.length})` : ""}
               </TabsTrigger>
+              <TabsTrigger value="charts">Charts</TabsTrigger>
             </TabsList>
 
             <TabsContent value="activity" className="space-y-3 mt-2">
-              <MonthlySpendChart expenses={expenses} defaultCurrency={defaultCurrency} />
               {/* Filters */}
               <div className="flex flex-wrap gap-2 items-center">
                 <Select
@@ -422,10 +422,14 @@ export function NonGroupExpensesPage() {
               )}
             </TabsContent>
 
-            <TabsContent value="balances" className="space-y-3 mt-2">
+            <TabsContent value="charts" className="space-y-3 mt-2">
+              <MonthlySpendChart expenses={expenses} defaultCurrency={defaultCurrency} />
               {friends.length > 0 && (
                 <FriendCurrencyBalanceCharts friends={friends} />
               )}
+            </TabsContent>
+
+            <TabsContent value="balances" className="space-y-3 mt-2">
               {friends.length === 0 ? (
                 <div className="text-center py-12 px-4 border rounded-xl bg-card">
                   <Users className="w-12 h-12 text-muted-foreground mx-auto mb-4" />

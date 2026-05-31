@@ -1826,10 +1826,10 @@ export function GroupDetailPage() {
           <TabsList>
             <TabsTrigger value="activity">Activity</TabsTrigger>
             <TabsTrigger value="balances">Balances</TabsTrigger>
+            <TabsTrigger value="charts">Charts</TabsTrigger>
           </TabsList>
 
           <TabsContent value="activity" className="space-y-3">
-            <MonthlySpendChart expenses={expenses.data ?? []} defaultCurrency={groupCurrency} />
             {/* Filters */}
             <div className="flex flex-wrap gap-2 items-center">
               <Select value={filterMemberId} onValueChange={(v) => setFilterMemberId(v)}>
@@ -1998,13 +1998,17 @@ export function GroupDetailPage() {
             )}
           </TabsContent>
 
-          <TabsContent value="balances" className="space-y-3">
+          <TabsContent value="charts" className="space-y-3">
+            <MonthlySpendChart expenses={expenses.data ?? []} defaultCurrency={groupCurrency} />
             {(balances.data ?? []).length > 0 && (
               <GroupNetBalanceChart
                 balanceGroups={(balances.data ?? []) as RawBalanceGroup[]}
                 myUserId={myUserId}
               />
             )}
+          </TabsContent>
+
+          <TabsContent value="balances" className="space-y-3">
             {balances.data && balances.data.length > 0 ? (
               (balances.data as BalanceGroup[]).map((bg) => (
                 <div key={bg.currency} className="space-y-2">
