@@ -265,7 +265,14 @@ export function ProfilePage() {
             </div>
           </div>
           <div>
-            <div className="font-semibold text-lg">{userProfile?.name}</div>
+            <div className="font-semibold text-lg flex items-center gap-2 flex-wrap">
+              {userProfile?.name}
+              {(userProfile as { isPro?: boolean } | undefined)?.isPro && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-400 text-white px-2 py-0.5 rounded-full leading-none tracking-widest uppercase">
+                  <Star className="w-2.5 h-2.5 fill-white" /> Pro
+                </span>
+              )}
+            </div>
             <div className="text-sm text-muted-foreground">{userProfile?.email}</div>
             {userProfile?.country && (
               <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">

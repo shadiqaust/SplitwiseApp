@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Users, User, LogOut, UserCheck, Shield } from "lucide-react";
+import { LayoutDashboard, Users, User, LogOut, UserCheck, Shield, Star } from "lucide-react";
 import { useGetMe } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,7 @@ const NAV_ITEMS = [
   { href: "/profile", label: "Profile", icon: User },
 ] as const;
 
-function Logo({ className }: { className?: string }) {
+function Logo({ className, isPro }: { className?: string; isPro?: boolean }) {
   return (
     <Link
       href="/dashboard"
@@ -40,6 +40,11 @@ function Logo({ className }: { className?: string }) {
         <path d="M6 18l-4-6 4-6" />
       </svg>
       Splitix
+      {isPro && (
+        <span className="inline-flex items-center gap-0.5 text-[9px] font-bold bg-amber-400 text-white px-1.5 py-0.5 rounded-full leading-none tracking-widest uppercase">
+          <Star className="w-2.5 h-2.5 fill-white" /> Pro
+        </span>
+      )}
     </Link>
   );
 }
@@ -58,6 +63,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
     }
   }, [me, authUser?.role, updateUser]);
 
+  const isPro = (me as { isPro?: boolean } | undefined)?.isPro ?? false;
+
   // Prefer the freshest server-side profile (useGetMe) so the header avatar
   // and name update immediately after a profile change anywhere in the app.
   const user = {
@@ -75,7 +82,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-background flex flex-col md:flex-row">
       {/* Mobile top header */}
       <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 h-14 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-        <Logo />
+        <Logo isPro={isPro} />
         <div className="flex items-center gap-1">
           <NotificationsBell />
           <Link
@@ -106,7 +113,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Desktop sidebar */}
       <aside className="hidden md:flex w-64 border-r bg-card flex-col sticky top-0 h-screen shrink-0">
         <div className="p-4 border-b flex items-center justify-between">
-          <Logo />
+          <Logo isPro={isPro} />
           <NotificationsBell />
         </div>
 
@@ -153,8 +160,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </div>
             )}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">
+              <p className="text-sm font-medium truncate flex items-center gap-1.5">
                 {user.name || user.email}
+                {isPro && (
+                  <span className="inline-flex items-center gap-0.5 text-[8px] font-bold bg-amber-400 text-white px-1 py-0.5 rounded-full leading-none tracking-widest uppercase shrink-0">
+                    <Star className="w-2 h-2 fill-white" /> Pro
+                  </span>
+                )}
               </p>
               {user.name && (
                 <p className="text-xs text-muted-foreground truncate">
