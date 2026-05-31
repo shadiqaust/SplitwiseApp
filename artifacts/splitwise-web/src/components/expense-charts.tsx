@@ -369,21 +369,38 @@ export function MemberSpendPieChart({
         <CurrencyPicker currencies={currencies} value={activeCur} onChange={setSelected} />
       </CardHeader>
       <CardContent className="px-2 pb-2">
-        <ResponsiveContainer width="100%" height={220}>
+        <ResponsiveContainer width="100%" height={260}>
           <PieChart>
             <Pie
               data={activeData}
               dataKey="value"
               nameKey="name"
               cx="50%"
-              cy="50%"
-              innerRadius={52}
-              outerRadius={84}
+              cy="46%"
+              innerRadius={50}
+              outerRadius={88}
               paddingAngle={2}
-              label={({ name, value }) =>
-                `${name}: ${formatCurrency(value, activeCur)}`
-              }
-              labelLine={true}
+              labelLine={false}
+              label={({ cx, cy, midAngle, innerRadius, outerRadius, value, percent }) => {
+                if (percent < 0.07) return null;
+                const RADIAN = Math.PI / 180;
+                const r = innerRadius + (outerRadius - innerRadius) * 0.55;
+                const x = cx + r * Math.cos(-midAngle * RADIAN);
+                const y = cy + r * Math.sin(-midAngle * RADIAN);
+                return (
+                  <text
+                    x={x}
+                    y={y}
+                    fill="#fff"
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize={11}
+                    fontWeight={600}
+                  >
+                    {formatCurrency(value, activeCur)}
+                  </text>
+                );
+              }}
             >
               {activeData.map((_, i) => (
                 <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
@@ -394,8 +411,10 @@ export function MemberSpendPieChart({
               contentStyle={tooltipStyle}
             />
             <Legend
-              formatter={(value) => (
-                <span style={{ fontSize: 12 }}>{value}</span>
+              formatter={(value: string, entry: any) => (
+                <span style={{ fontSize: 12 }}>
+                  {value} — {formatCurrency(entry.payload?.value ?? 0, activeCur)}
+                </span>
               )}
             />
           </PieChart>
