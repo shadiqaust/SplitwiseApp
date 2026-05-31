@@ -9,6 +9,7 @@ import {
   useGetMe,
 } from "@workspace/api-client-react";
 
+import { MonthlySpendChart, NetBalanceChart } from "@/components/expense-charts";
 import { Layout } from "@/components/layout";
 import { AddExpenseCTA } from "@/components/add-expense-cta";
 import { Card, CardContent } from "@/components/ui/card";
@@ -335,6 +336,7 @@ export function NonGroupExpensesPage() {
             </TabsList>
 
             <TabsContent value="activity" className="space-y-3 mt-2">
+              <MonthlySpendChart expenses={expenses} currency={defaultCurrency} />
               {/* Filters */}
               <div className="flex flex-wrap gap-2 items-center">
                 <Select
@@ -421,6 +423,12 @@ export function NonGroupExpensesPage() {
             </TabsContent>
 
             <TabsContent value="balances" className="space-y-3 mt-2">
+              {friends.length > 0 && (
+                <NetBalanceChart
+                  entries={friends.map((f) => ({ name: f.name, amount: f.net }))}
+                  currency={defaultCurrency}
+                />
+              )}
               {friends.length === 0 ? (
                 <div className="text-center py-12 px-4 border rounded-xl bg-card">
                   <Users className="w-12 h-12 text-muted-foreground mx-auto mb-4" />

@@ -45,6 +45,7 @@ const EXPENSE_CATEGORIES = [
 
 const MONTH_FMT = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" });
 
+import { MonthlySpendChart, GroupNetBalanceChart, type RawBalanceGroup } from "@/components/expense-charts";
 import { Layout } from "@/components/layout";
 import NotFound from "@/pages/not-found";
 import { PaymentDetailDialog } from "@/components/payment-detail-dialog";
@@ -1828,6 +1829,7 @@ export function GroupDetailPage() {
           </TabsList>
 
           <TabsContent value="activity" className="space-y-3">
+            <MonthlySpendChart expenses={expenses.data ?? []} currency={groupCurrency} />
             {/* Filters */}
             <div className="flex flex-wrap gap-2 items-center">
               <Select value={filterMemberId} onValueChange={(v) => setFilterMemberId(v)}>
@@ -1996,7 +1998,13 @@ export function GroupDetailPage() {
             )}
           </TabsContent>
 
-          <TabsContent value="balances" className="space-y-2">
+          <TabsContent value="balances" className="space-y-3">
+            {(balances.data ?? []).length > 0 && (
+              <GroupNetBalanceChart
+                balanceGroups={(balances.data ?? []) as RawBalanceGroup[]}
+                myUserId={myUserId}
+              />
+            )}
             {balances.data && balances.data.length > 0 ? (
               (balances.data as BalanceGroup[]).map((bg) => (
                 <div key={bg.currency} className="space-y-2">
