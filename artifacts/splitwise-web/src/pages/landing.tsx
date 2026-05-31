@@ -11,7 +11,7 @@ import {
   CheckCircle2,
   ChevronDown,
 } from "lucide-react";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 
 function Logo() {
   return (
@@ -39,40 +39,6 @@ function Logo() {
   );
 }
 
-function AnimatedCounter({ target, suffix = "" }: { target: number; suffix?: string }) {
-  const [count, setCount] = useState(0);
-  const ref = useRef<HTMLSpanElement>(null);
-  const [hasAnimated, setHasAnimated] = useState(false);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !hasAnimated) {
-          setHasAnimated(true);
-          let start = 0;
-          const duration = 1500;
-          const step = (timestamp: number) => {
-            if (!start) start = timestamp;
-            const progress = Math.min((timestamp - start) / duration, 1);
-            setCount(Math.floor(progress * target));
-            if (progress < 1) requestAnimationFrame(step);
-          };
-          requestAnimationFrame(step);
-        }
-      },
-      { threshold: 0.5 }
-    );
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [target, hasAnimated]);
-
-  return (
-    <span ref={ref}>
-      {count.toLocaleString()}
-      {suffix}
-    </span>
-  );
-}
 
 export function LandingPage() {
   const [scrolled, setScrolled] = useState(false);
@@ -213,27 +179,6 @@ export function LandingPage() {
                   data-testid="iframe-demo-video"
                 />
               </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Stats bar */}
-        <section className="bg-neutral-900 text-white py-16 sm:py-20">
-          <div className="max-w-7xl mx-auto px-5 sm:px-8">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-              {[
-                { value: 50000, suffix: "+", label: "Expenses tracked" },
-                { value: 1200, suffix: "+", label: "Active groups" },
-                { value: 50, suffix: "+", label: "Currencies" },
-                { value: 99, suffix: "%", label: "Uptime" },
-              ].map((stat) => (
-                <div key={stat.label}>
-                  <div className="text-4xl sm:text-5xl font-bold bg-gradient-to-r from-amber-400 to-rose-400 bg-clip-text text-transparent">
-                    <AnimatedCounter target={stat.value} suffix={stat.suffix} />
-                  </div>
-                  <div className="mt-2 text-neutral-400 text-sm">{stat.label}</div>
-                </div>
-              ))}
             </div>
           </div>
         </section>
