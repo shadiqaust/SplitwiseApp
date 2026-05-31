@@ -411,7 +411,7 @@ export function ProfilePage() {
               </div>
               <div className="flex-1">
                 <div className="font-semibold text-amber-900">Unlock Pro — free forever</div>
-                <div className="text-xs text-amber-700">Invite 3 friends and get Pro automatically</div>
+                <div className="text-xs text-amber-700">Invite 3 friends and unlock Pro</div>
               </div>
             </div>
             <ul className="space-y-1.5">

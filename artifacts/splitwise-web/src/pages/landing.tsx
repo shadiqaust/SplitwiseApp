@@ -366,9 +366,6 @@ export function LandingPage() {
                     </li>
                   ))}
                 </ul>
-                <div className="mt-6 text-xs text-amber-700 bg-amber-100 rounded-lg px-3 py-2 text-center">
-                  No credit card required — ever.
-                </div>
               </div>
             </div>
           </div>
