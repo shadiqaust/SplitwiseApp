@@ -7,32 +7,40 @@ import { Scene3 } from './video_scenes/Scene3';
 import { Scene4 } from './video_scenes/Scene4';
 import { Scene5 } from './video_scenes/Scene5';
 import { Scene6 } from './video_scenes/Scene6';
+import { Scene7 } from './video_scenes/Scene7';
+import { Scene8 } from './video_scenes/Scene8';
 
 export const SCENE_DURATIONS = {
-  hook: 5000,
-  group: 6000,
-  expense: 8000,
-  balances: 7000,
-  settle: 6000,
-  outro: 5000,
+  hook:     5000,  // Scene1 — intro / problem statement
+  dashboard: 7000, // Scene2 — dashboard & multi-currency balances
+  groups:   6500,  // Scene3 — groups & expense list
+  expense:  8500,  // Scene4 — add expense, split modes, currency picker
+  analytics: 9000, // Scene5 — charts: monthly spend, balances, pie
+  settle:   6000,  // Scene6 — settle up
+  mobile:   6500,  // Scene7 — mobile app
+  outro:    5500,  // Scene8 — branding & CTA
 };
 
 const SCENE_COMPONENTS: Record<string, React.ComponentType> = {
-  hook: Scene1,
-  group: Scene2,
-  expense: Scene3,
-  balances: Scene4,
-  settle: Scene5,
-  outro: Scene6,
+  hook:      Scene1,
+  dashboard: Scene2,
+  groups:    Scene3,
+  expense:   Scene4,
+  analytics: Scene5,
+  settle:    Scene6,
+  mobile:    Scene7,
+  outro:     Scene8,
 };
 
 const SCENE_BG: Record<string, string> = {
-  hook: 'var(--color-bg-dark)',
-  group: 'var(--color-bg-light)',
-  expense: 'var(--color-bg-muted)',
-  balances: 'var(--color-bg-dark)',
-  settle: 'var(--color-primary)',
-  outro: 'var(--color-bg-light)',
+  hook:      '#0f0f0f',
+  dashboard: '#ffffff',
+  groups:    '#f8f9fa',
+  expense:   '#f8f9fa',
+  analytics: '#0f172a',
+  settle:    '#f59e0b',
+  mobile:    '#0f172a',
+  outro:     '#fff8eb',
 };
 
 const VIRTUAL_W = 1280;
@@ -72,7 +80,7 @@ export default function VideoTemplate({
 
   const baseSceneKey = currentSceneKey.replace(/_r[12]$/, '');
   const SceneComponent = SCENE_COMPONENTS[baseSceneKey];
-  const bg = SCENE_BG[baseSceneKey] ?? 'var(--color-bg-dark)';
+  const bg = SCENE_BG[baseSceneKey] ?? '#0f0f0f';
 
   return (
     <div
