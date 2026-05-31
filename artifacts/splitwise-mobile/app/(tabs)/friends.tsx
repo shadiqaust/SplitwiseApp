@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Modal,
   Pressable,
   RefreshControl,
@@ -45,8 +46,6 @@ interface UserResult {
   avatarUrl: string | null;
 }
 
-// authFetch is provided by lib/api.ts (shared, with 401 → auto-logout).
-
 function AddFriendModal({ existingIds, onClose }: { existingIds: Set<number>; onClose: () => void }) {
   const colors = useColors();
   const [search, setSearch] = useState("");
@@ -62,7 +61,7 @@ function AddFriendModal({ existingIds, onClose }: { existingIds: Set<number>; on
       return res.json();
     },
     staleTime: 0,
-    refetchInterval: false, // search input — don't poll
+    refetchInterval: false,
   });
 
   const addMutation = useMutation({
@@ -151,6 +150,7 @@ export default function FriendsScreen() {
   const [expenseFriend, setExpenseFriend] = useState<Friend | null>(null);
   const [settleFriend, setSettleFriend] = useState<Friend | null>(null);
   const me = useGetMe();
+  const queryClient = useQueryClient();
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const { data: friends, isLoading, refetch } = useQuery<Friend[]>({
@@ -161,8 +161,6 @@ export default function FriendsScreen() {
       return res.json();
     },
     staleTime: 4_000,
-    // refetchInterval / refetchIntervalInBackground inherited from QueryClient
-    // defaults (5s polling, runs in background).
   });
 
   const onRefreshFriends = useCallback(async () => {
@@ -170,6 +168,80 @@ export default function FriendsScreen() {
     await refetch();
     setIsRefreshing(false);
   }, [refetch]);
+
+  const removeMutation = useMutation({
+    mutationFn: async (friendId: number) => {
+      const res = await authFetch(`/api/friends/${friendId}`, { method: "DELETE" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? "Failed to remove");
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["friends-mobile"] });
+    },
+  });
+
+  const blockMutation = useMutation({
+    mutationFn: async (friendId: number) => {
+      const res = await authFetch(`/api/friends/${friendId}/block`, { method: "POST" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? "Failed to block");
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["friends-mobile"] });
+    },
+  });
+
+  function showFriendOptions(friend: Friend) {
+    const options: { text: string; onPress: () => void; style?: "destructive" | "cancel" | "default" }[] = [];
+
+    if (friend.isDirect) {
+      options.push({
+        text: "Remove friend",
+        style: "destructive",
+        onPress: () => {
+          Alert.alert(
+            "Remove friend",
+            `Remove ${friend.name} from your friends list?`,
+            [
+              { text: "Cancel", style: "cancel" },
+              {
+                text: "Remove",
+                style: "destructive",
+                onPress: () => removeMutation.mutate(friend.id),
+              },
+            ],
+          );
+        },
+      });
+    }
+
+    options.push({
+      text: "Block",
+      style: "destructive",
+      onPress: () => {
+        Alert.alert(
+          "Block this person?",
+          `${friend.name} will be blocked and removed from your friends list. They won't be able to add you as a friend.`,
+          [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "Block",
+              style: "destructive",
+              onPress: () => blockMutation.mutate(friend.id),
+            },
+          ],
+        );
+      },
+    });
+
+    options.push({ text: "Cancel", style: "cancel", onPress: () => {} });
+
+    Alert.alert(friend.name, undefined, options, { cancelable: true });
+  }
 
   const filtered = useMemo(() => {
     if (!friends) return [];
@@ -299,6 +371,17 @@ export default function FriendsScreen() {
                       );
                     })
                   )}
+                  {/* More options button */}
+                  <Pressable
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      showFriendOptions(friend);
+                    }}
+                    hitSlop={10}
+                    style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1, marginTop: 4 })}
+                  >
+                    <Feather name="more-horizontal" size={18} color={colors.mutedForeground} />
+                  </Pressable>
                 </View>
               </Card>
             </Pressable>
@@ -358,7 +441,6 @@ const styles = StyleSheet.create({
   balanceAmount: { fontFamily: "Inter_600SemiBold", fontSize: 15 },
   evenText: { fontFamily: "Inter_400Regular", fontSize: 12 },
   emptyText: { textAlign: "center", fontFamily: "Inter_400Regular", fontSize: 14, marginTop: 32 },
-  // Modal sheet styles
   sheet: { flex: 1, borderTopLeftRadius: 16, borderTopRightRadius: 16, marginTop: 60 },
   sheetHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16, borderBottomWidth: 1 },
   sheetTitle: { fontFamily: "Inter_700Bold", fontSize: 17 },
@@ -366,7 +448,6 @@ const styles = StyleSheet.create({
   friendLabel: { fontFamily: "Inter_400Regular", fontSize: 12 },
   addBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8 },
   addBtnText: { fontFamily: "Inter_600SemiBold", fontSize: 13, color: "#fff" },
-  // Add-expense-with-friend modal
   addExpenseText: { fontFamily: "Inter_500Medium", fontSize: 12, marginLeft: 4 },
   actionButton: {
     flexDirection: "row",

@@ -9,6 +9,7 @@ export const friendshipsTable = pgTable(
     friendId: uuid("friend_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     deletedAt: timestamp("deleted_at"),
+    blockedAt: timestamp("blocked_at"),
   },
   (t) => [unique("friendships_unique").on(t.userId, t.friendId)],
 );

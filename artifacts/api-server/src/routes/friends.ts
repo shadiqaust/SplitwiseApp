@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, inArray, or, ne, isNull, desc } from "drizzle-orm";
+import { eq, and, inArray, or, ne, isNull, isNotNull, desc } from "drizzle-orm";
 import {
   db,
   groupMembersTable,
@@ -17,10 +17,30 @@ const router: IRouter = Router();
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Returns the set of user IDs that `me` has blocked or that have blocked `me`.
+async function getBlockedIds(me: string): Promise<Set<string>> {
+  const rows = await db
+    .select()
+    .from(friendshipsTable)
+    .where(
+      and(
+        isNotNull(friendshipsTable.blockedAt),
+        or(eq(friendshipsTable.userId, me), eq(friendshipsTable.friendId, me)),
+      ),
+    );
+  const ids = new Set<string>();
+  for (const r of rows) {
+    ids.add(r.userId === me ? r.friendId : r.userId);
+  }
+  return ids;
+}
+
 // Compute friend list for the current user.
 // Friends = people in shared groups OR directly added via friendships table.
 // netBalance: positive → friend owes me, negative → I owe friend.
 async function buildFriendList(me: string) {
+  const blockedIds = await getBlockedIds(me);
+
   // ── 1. Group-based connections ─────────────────────────────────────────────
   const myMemberships = await db
     .select({ groupId: groupMembersTable.groupId })
@@ -39,6 +59,7 @@ async function buildFriendList(me: string) {
       .where(and(inArray(groupMembersTable.groupId, myGroupIds), ne(groupMembersTable.userId, me), isNull(groupMembersTable.deletedAt)));
 
     for (const m of otherMembers) {
+      if (blockedIds.has(m.userId)) continue;
       groupFriendIds.add(m.userId);
       if (!friendGroupsMap.has(m.userId)) friendGroupsMap.set(m.userId, new Set());
       friendGroupsMap.get(m.userId)!.add(m.groupId);
@@ -49,12 +70,12 @@ async function buildFriendList(me: string) {
   const directFriendships = await db
     .select()
     .from(friendshipsTable)
-    .where(and(isNull(friendshipsTable.deletedAt), or(eq(friendshipsTable.userId, me), eq(friendshipsTable.friendId, me))));
+    .where(and(isNull(friendshipsTable.deletedAt), isNull(friendshipsTable.blockedAt), or(eq(friendshipsTable.userId, me), eq(friendshipsTable.friendId, me))));
 
   const directFriendIds = new Set<string>();
   for (const f of directFriendships) {
     const otherId = f.userId === me ? f.friendId : f.userId;
-    directFriendIds.add(otherId);
+    if (!blockedIds.has(otherId)) directFriendIds.add(otherId);
   }
 
   const allFriendIds = [...new Set([...groupFriendIds, ...directFriendIds])];
@@ -261,6 +282,7 @@ async function isMyFriend(me: string, other: string): Promise<boolean> {
     .where(
       and(
         isNull(friendshipsTable.deletedAt),
+        isNull(friendshipsTable.blockedAt),
         or(
           and(eq(friendshipsTable.userId, me), eq(friendshipsTable.friendId, other)),
           and(eq(friendshipsTable.userId, other), eq(friendshipsTable.friendId, me)),
@@ -330,8 +352,6 @@ async function buildExpenseWithSplits(
 }
 
 // GET /friends/:friendId/activity
-// Returns all expenses + payments between current user and the given friend,
-// plus their net balance. Used by the per-friend detail page.
 router.get(
   "/friends/:friendId/activity",
   requireAuth,
@@ -358,7 +378,6 @@ router.get(
       return;
     }
 
-    // Candidate expense IDs: anything where me OR friend appears in splits OR paid.
     const splitRows = await db
       .select({ expenseId: expenseSplitsTable.expenseId })
       .from(expenseSplitsTable)
@@ -380,7 +399,6 @@ router.get(
       ]),
     );
 
-    // Load full expenses + their splits — newest first.
     const allExpenses = candidateIds.length
       ? await db
           .select()
@@ -401,7 +419,6 @@ router.get(
       splitsByExp.get(s.expenseId)!.push(s);
     }
 
-    // Filter to those where BOTH me and friend are participants (payer or split).
     const relevant = allExpenses.filter((e) => {
       const splits = splitsByExp.get(e.id) ?? [];
       const participants = new Set<string>([
@@ -417,7 +434,6 @@ router.get(
       return b.createdAt.getTime() - a.createdAt.getTime();
     });
 
-    // Payments directly between us — newest first.
     const payments = await db
       .select()
       .from(paymentsTable)
@@ -432,8 +448,6 @@ router.get(
       )
       .orderBy(desc(paymentsTable.date), desc(paymentsTable.createdAt));
 
-    // Compute per-currency net balances: positive = friend owes me.
-    // For payments, currency is inherited from the linked group (or "USD" if non-group).
     const paymentGroupIds = Array.from(
       new Set(payments.map((p) => p.groupId).filter((id): id is string => !!id)),
     );
@@ -521,10 +535,29 @@ router.post("/friends", requireVerifiedEmail, async (req, res): Promise<void> =>
     return;
   }
 
-  // Verify the user exists
   const [target] = await db.select().from(usersTable).where(eq(usersTable.id, friendId));
   if (!target) {
     res.status(404).json({ error: "User not found" });
+    return;
+  }
+
+  // Check for an active block in either direction
+  const [blocked] = await db
+    .select()
+    .from(friendshipsTable)
+    .where(
+      and(
+        isNotNull(friendshipsTable.blockedAt),
+        or(
+          and(eq(friendshipsTable.userId, me), eq(friendshipsTable.friendId, friendId)),
+          and(eq(friendshipsTable.userId, friendId), eq(friendshipsTable.friendId, me)),
+        ),
+      ),
+    )
+    .limit(1);
+
+  if (blocked) {
+    res.status(403).json({ error: "Cannot add this user as a friend" });
     return;
   }
 
@@ -541,7 +574,6 @@ router.post("/friends", requireVerifiedEmail, async (req, res): Promise<void> =>
 
   if (existing) {
     if (existing.deletedAt !== null) {
-      // Re-activate previously soft-deleted friendship.
       await db
         .update(friendshipsTable)
         .set({ deletedAt: null, createdAt: new Date() })
@@ -557,7 +589,7 @@ router.post("/friends", requireVerifiedEmail, async (req, res): Promise<void> =>
   res.status(201).json({ ok: true });
 });
 
-// DELETE /friends/:friendId
+// DELETE /friends/:friendId  — remove (soft-delete)
 router.delete("/friends/:friendId", requireVerifiedEmail, async (req, res): Promise<void> => {
   const me = req.dbUserId!;
   const friendId = String(req.params.friendId);
@@ -572,6 +604,77 @@ router.delete("/friends/:friendId", requireVerifiedEmail, async (req, res): Prom
     .where(
       and(
         isNull(friendshipsTable.deletedAt),
+        or(
+          and(eq(friendshipsTable.userId, me), eq(friendshipsTable.friendId, friendId)),
+          and(eq(friendshipsTable.userId, friendId), eq(friendshipsTable.friendId, me)),
+        ),
+      ),
+    );
+
+  res.json({ ok: true });
+});
+
+// POST /friends/:friendId/block
+router.post("/friends/:friendId/block", requireVerifiedEmail, async (req, res): Promise<void> => {
+  const me = req.dbUserId!;
+  const friendId = String(req.params.friendId);
+  if (!UUID_RE.test(friendId)) {
+    res.status(400).json({ error: "Invalid friendId" });
+    return;
+  }
+  if (friendId === me) {
+    res.status(400).json({ error: "Cannot block yourself" });
+    return;
+  }
+
+  const now = new Date();
+
+  // Check for an existing row in either direction
+  const [existing] = await db
+    .select()
+    .from(friendshipsTable)
+    .where(
+      or(
+        and(eq(friendshipsTable.userId, me), eq(friendshipsTable.friendId, friendId)),
+        and(eq(friendshipsTable.userId, friendId), eq(friendshipsTable.friendId, me)),
+      ),
+    )
+    .limit(1);
+
+  if (existing) {
+    // Update: set blockedAt + deletedAt, ensure it is owned by `me` direction if possible
+    await db
+      .update(friendshipsTable)
+      .set({ blockedAt: now, deletedAt: now })
+      .where(eq(friendshipsTable.id, existing.id));
+  } else {
+    // Create a new blocked row (me → friendId)
+    await db.insert(friendshipsTable).values({
+      userId: me,
+      friendId,
+      blockedAt: now,
+      deletedAt: now,
+    });
+  }
+
+  res.json({ ok: true });
+});
+
+// DELETE /friends/:friendId/block  — unblock
+router.delete("/friends/:friendId/block", requireVerifiedEmail, async (req, res): Promise<void> => {
+  const me = req.dbUserId!;
+  const friendId = String(req.params.friendId);
+  if (!UUID_RE.test(friendId)) {
+    res.status(400).json({ error: "Invalid friendId" });
+    return;
+  }
+
+  await db
+    .update(friendshipsTable)
+    .set({ blockedAt: null, deletedAt: null })
+    .where(
+      and(
+        isNotNull(friendshipsTable.blockedAt),
         or(
           and(eq(friendshipsTable.userId, me), eq(friendshipsTable.friendId, friendId)),
           and(eq(friendshipsTable.userId, friendId), eq(friendshipsTable.friendId, me)),

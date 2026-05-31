@@ -14,9 +14,26 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn, formatCurrency } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
-import { UserPlus, Search, Plus, HandCoins } from "lucide-react";
+import { UserPlus, Search, Plus, HandCoins, MoreHorizontal, UserMinus, ShieldBan } from "lucide-react";
 import { AddExpenseWithFriendDialog } from "@/components/add-expense-with-friend-dialog";
 import { SettleUpWithFriendDialog } from "@/components/settle-up-with-friend-dialog";
 import { Link } from "wouter";
@@ -96,7 +113,7 @@ function AddFriendDialog({ existingFriendIds }: { existingFriendIds: Set<number>
     },
     enabled: open,
     staleTime: 0,
-    refetchInterval: false, // search dialog — don't poll
+    refetchInterval: false,
   });
 
   const addMutation = useMutation({
@@ -180,6 +197,141 @@ function AddFriendDialog({ existingFriendIds }: { existingFriendIds: Set<number>
   );
 }
 
+type ConfirmAction = { type: "remove" | "block"; friend: Friend } | null;
+
+function FriendActions({ friend, onAddExpense, onSettle }: {
+  friend: Friend;
+  onAddExpense: () => void;
+  onSettle: () => void;
+}) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [confirm, setConfirm] = useState<ConfirmAction>(null);
+
+  const removeMutation = useMutation({
+    mutationFn: async (friendId: number) => {
+      const res = await fetch(`/api/friends/${friendId}`, {
+        method: "DELETE",
+        headers: authHeaders(),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? "Failed to remove friend");
+      }
+    },
+    onSuccess: (_data, _friendId) => {
+      toast({ title: `${friend.name} removed from friends.` });
+      queryClient.invalidateQueries({ queryKey: ["friends"] });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const blockMutation = useMutation({
+    mutationFn: async (friendId: number) => {
+      const res = await fetch(`/api/friends/${friendId}/block`, {
+        method: "POST",
+        headers: authHeaders(),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? "Failed to block user");
+      }
+    },
+    onSuccess: () => {
+      toast({ title: `${friend.name} has been blocked.` });
+      queryClient.invalidateQueries({ queryKey: ["friends"] });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  function handleConfirm() {
+    if (!confirm) return;
+    if (confirm.type === "remove") removeMutation.mutate(confirm.friend.id);
+    else blockMutation.mutate(confirm.friend.id);
+    setConfirm(null);
+  }
+
+  return (
+    <>
+      <div className="flex flex-row sm:flex-col gap-1.5 sm:shrink-0 items-center">
+        <Button
+          size="sm"
+          variant="outline"
+          className="flex-1 sm:flex-none"
+          onClick={(e) => { e.stopPropagation(); onAddExpense(); }}
+        >
+          <Plus className="w-4 h-4 mr-1" /> Add expense
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          className="flex-1 sm:flex-none"
+          onClick={(e) => { e.stopPropagation(); onSettle(); }}
+        >
+          <HandCoins className="w-4 h-4 mr-1" /> Settle up
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8 shrink-0"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <MoreHorizontal className="w-4 h-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+            {friend.isDirect && (
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive gap-2"
+                onClick={() => setConfirm({ type: "remove", friend })}
+              >
+                <UserMinus className="w-4 h-4" /> Remove friend
+              </DropdownMenuItem>
+            )}
+            {friend.isDirect && <DropdownMenuSeparator />}
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive gap-2"
+              onClick={() => setConfirm({ type: "block", friend })}
+            >
+              <ShieldBan className="w-4 h-4" /> Block
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      <AlertDialog open={!!confirm} onOpenChange={(o) => { if (!o) setConfirm(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirm?.type === "remove" ? "Remove friend?" : "Block this person?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirm?.type === "remove"
+                ? `${confirm.friend.name} will be removed from your friends list. You can add them again later.`
+                : `${confirm?.friend.name} will be blocked and removed from your friends list. They will not be able to add you as a friend.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={handleConfirm}
+            >
+              {confirm?.type === "remove" ? "Remove" : "Block"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
 export function FriendsPage() {
   const [search, setSearch] = useState("");
   const [expenseFriend, setExpenseFriend] = useState<Friend | null>(null);
@@ -194,8 +346,6 @@ export function FriendsPage() {
       return res.json();
     },
     staleTime: 30_000,
-    // refetchInterval / refetchIntervalInBackground are inherited from
-    // QueryClient defaults (5s polling, runs in background).
   });
 
   const filtered = useMemo(() => {
@@ -302,32 +452,11 @@ export function FriendsPage() {
                   <div className="hidden sm:block">
                     <BalanceBadge balances={friend.balances ?? []} />
                   </div>
-                  <div className="flex flex-row sm:flex-col gap-1.5 sm:shrink-0">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="flex-1 sm:flex-none"
-                      disabled={!me.data?.id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setExpenseFriend(friend);
-                      }}
-                    >
-                      <Plus className="w-4 h-4 mr-1" /> Add expense
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="flex-1 sm:flex-none"
-                      disabled={!me.data?.id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSettleFriend(friend);
-                      }}
-                    >
-                      <HandCoins className="w-4 h-4 mr-1" /> Settle up
-                    </Button>
-                  </div>
+                  <FriendActions
+                    friend={friend}
+                    onAddExpense={() => setExpenseFriend(friend)}
+                    onSettle={() => setSettleFriend(friend)}
+                  />
                 </CardContent>
               </Card>
             ))}
