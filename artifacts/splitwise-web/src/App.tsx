@@ -104,7 +104,7 @@ function DisplayCurrencyBridgeInner() {
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth();
   if (!isLoaded) return null;
-  if (!isSignedIn) return <Redirect to="/sign-in" />;
+  if (!isSignedIn) return <Redirect to="/" />;
   return <>{children}</>;
 }
 
