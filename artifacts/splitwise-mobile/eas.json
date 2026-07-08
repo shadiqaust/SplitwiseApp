@@ -38,6 +38,9 @@
       "prebuildCommand": "cd ../.. && npm install -g pnpm@latest --silent && pnpm install --no-frozen-lockfile",
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_DOMAIN": "api.splitix.app"
       }
     }
   },

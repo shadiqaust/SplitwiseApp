@@ -137,11 +137,15 @@ EAS will pick up `google-service-account.json` from `eas.json` automatically and
 
 The app reads `EXPO_PUBLIC_DOMAIN` to know the API base URL. Set it in EAS:
 
-```bash
-eas env:create --name EXPO_PUBLIC_DOMAIN --value "your-api-domain.replit.app" --environment production
+The production API URL is already baked into `eas.json` under the `production` profile's `env` block:
+
+```json
+"env": {
+  "EXPO_PUBLIC_DOMAIN": "api.splitix.app"
+}
 ```
 
-Replace `your-api-domain.replit.app` with the domain of your deployed API server (from the Replit deployment panel).
+Every `eas build --profile production` automatically picks this up — no manual step needed.
 
 ---
 
