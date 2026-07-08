@@ -42,10 +42,15 @@
           "backgroundColor": "#f59e0b",
           "image": "./assets/images/icon.png",
           "imageWidth": 200,
+          "resizeMode": "contain",
           "android": {
             "backgroundColor": "#f59e0b",
             "image": "./assets/images/icon.png",
-            "imageWidth": 200
+            "imageWidth": 200,
+            "resizeMode": "contain",
+            "dark": {
+              "backgroundColor": "#f59e0b"
+            }
           }
         }
       ],

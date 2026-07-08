@@ -16,114 +16,140 @@ Pre-submission device verification for the Splitix Android APK.
 
 ---
 
-## 1. Authentication
+## 1. Splash Screen
 
-### 1a. Sign Up (new account)
+Verify on **two devices**: one running Android 11 or below, one running Android 12+.
+
+### 1a. Cold launch — light mode
+- [ ] Enable light mode in system settings (or confirm it is already active)
+- [ ] Force-stop the app (App info → Force stop) to guarantee a cold launch
+- [ ] Open Splitix from the launcher
+- [ ] Amber (#f59e0b) background fills the full screen immediately — **no white flash**
+- [ ] Splitix icon appears centered in the screen
+- [ ] Splash transitions smoothly to the sign-in screen with no visual glitch
+
+### 1b. Cold launch — dark mode (Android 12+ device only)
+- [ ] Enable dark mode in system settings
+- [ ] Force-stop the app
+- [ ] Open Splitix from the launcher
+- [ ] Amber (#f59e0b) background still fills the screen — **no white or black flash**
+- [ ] Splitix icon appears centered
+- [ ] Smooth transition to sign-in screen
+
+### 1c. Warm launch
+- [ ] Background the app (press Home), then re-open it from recents
+- [ ] No splash screen re-appears — app resumes directly to the previous screen
+
+---
+
+## 2. Authentication
+
+### 2a. Sign Up (new account)
 - [ ] Tap "Need an account? Sign up"
 - [ ] Enter full name, email, password (≥8 chars), select a currency
 - [ ] Tap "Create account"
 - [ ] App navigates to Home tab — balance shows $0.00
 - [ ] Biometric prompt appears ("Use Fingerprint next time?") if device has biometrics enrolled
 
-### 1b. Sign In
+### 2b. Sign In
 - [ ] Sign out (Profile → Log out)
 - [ ] Sign in with email + password
 - [ ] App navigates to Home tab
 
-### 1c. Biometric Sign In
+### 2c. Biometric Sign In
 - [ ] Sign out; tap "Sign in with Fingerprint / Face Unlock"
 - [ ] OS biometric prompt appears
 - [ ] Successful auth signs the user in without entering password
 
-### 1d. Sign Out
+### 2d. Sign Out
 - [ ] Profile → Log out
 - [ ] App returns to sign-in screen
 - [ ] Re-opening the app shows sign-in (not the previous session)
 
 ---
 
-## 2. Core Expense Flow
+## 3. Core Expense Flow
 
-### 2a. Create a group
+### 3a. Create a group
 - [ ] Groups tab → "+" or "New group"
 - [ ] Enter group name and currency, submit
 - [ ] Group appears in the list
 
-### 2b. Add an expense
+### 3b. Add an expense
 - [ ] Open group → "Add expense"
 - [ ] Enter description, amount, select payer and split
 - [ ] Save — expense appears in group detail
 - [ ] Home tab balance updates
 
-### 2c. Settle up
+### 3c. Settle up
 - [ ] Groups tab → open group → "Settle up"
 - [ ] Select a balance, enter amount, confirm
 - [ ] Payment appears in history; balance updates to $0.00
 
 ---
 
-## 3. Camera / QR Group Invite
+## 4. Camera / QR Group Invite
 
-### 3a. Permission prompt
+### 4a. Permission prompt
 - [ ] Groups tab → Scan QR (or equivalent entry point)
 - [ ] Android permission dialog: "Allow Splitix to use your camera?" appears
 - [ ] Tap "Allow" — camera viewfinder opens
 
-### 3b. Valid QR scan
+### 4b. Valid QR scan
 - [ ] Point camera at a Splitix group QR code
 - [ ] Haptic feedback fires; app navigates to group join confirmation
 - [ ] Tap "Join" — user is added to the group
 
-### 3c. Invalid QR scan
+### 4c. Invalid QR scan
 - [ ] Point camera at a non-Splitix QR code
 - [ ] Toast message: "That QR code isn't a Splitix invite. Try another one."
 - [ ] No crash; camera remains active
 
-### 3d. Denied permission path
+### 4d. Denied permission path
 - [ ] Deny the permission when prompted
 - [ ] Screen shows "Camera access needed" with "Open settings" button
 - [ ] Tapping "Open settings" navigates to Android app settings
 
 ---
 
-## 4. Push Notifications
+## 5. Push Notifications
 
-### 4a. Permission prompt
+### 5a. Permission prompt
 - [ ] After sign-in, Android 13+ shows notification permission dialog
 - [ ] Tap "Allow"
 - [ ] Notifications screen (bell icon) → status shows "ok" with a token
 
-### 4b. Receive a test notification
+### 5b. Receive a test notification
 - [ ] Have another user (or use backend admin) trigger an expense or payment notification
 - [ ] Notification appears in the Android notification shade
 - [ ] Tapping the notification opens the correct expense/group screen (deep link)
 
-### 4c. Cold-launch deep link
+### 5c. Cold-launch deep link
 - [ ] Fully close the app (swipe away from recents)
 - [ ] Tap the notification from the shade
 - [ ] App opens directly to the correct screen
 
 ---
 
-## 5. No-Network Handling
+## 6. No-Network Handling
 
-### 5a. Offline banner appears
+### 6a. Offline banner appears
 - [ ] While in the app, enable airplane mode
 - [ ] Red "No internet connection" banner slides down from the top (within ~10s)
 - [ ] App does NOT crash
 
-### 5b. Screens remain usable offline
+### 6b. Screens remain usable offline
 - [ ] Navigate through tabs — cached data is still visible
 - [ ] Any action that requires network (add expense, settle up) shows an error, not a crash
 
-### 5c. Banner dismisses on reconnect
+### 6c. Banner dismisses on reconnect
 - [ ] Disable airplane mode
 - [ ] Banner slides back up within ~10s
 - [ ] Data refreshes automatically (TanStack Query re-fetches)
 
 ---
 
-## 6. Additional Checks
+## 7. Additional Checks
 
 - [ ] Dark mode: switch system theme → app follows correctly
 - [ ] Portrait lock: rotating to landscape does NOT rotate the app (orientation: "portrait")
@@ -136,6 +162,9 @@ Pre-submission device verification for the Splitix Android APK.
 
 | Flow | Pass / Fail | Notes |
 |------|-------------|-------|
+| Splash — light mode (Android 11) | | |
+| Splash — light mode (Android 12+) | | |
+| Splash — dark mode (Android 12+) | | |
 | Sign up | | |
 | Sign in | | |
 | Biometric sign-in | | |
