@@ -1,0 +1,1 @@
+- [Expo web mobile crash fixes](expo-web-mobile-crash-fixes.md) — two root causes of blank/crash on Expo web in this pnpm monorepo: React Compiler + duplicate React, and font loading blocking render.

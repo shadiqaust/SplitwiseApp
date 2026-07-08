@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
+import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -136,7 +137,10 @@ export default function RootLayout() {
     }
   }, [fontsLoaded, fontError]);
 
-  if (!fontsLoaded && !fontError) return null;
+  // On web fonts load as CSS @font-face and the browser substitutes a system
+  // font until the web font arrives — no need to block the whole render tree.
+  // On native the fonts MUST be ready before first paint or text glitches.
+  if (Platform.OS !== "web" && !fontsLoaded && !fontError) return null;
 
   return (
     <SafeAreaProvider>
