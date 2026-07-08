@@ -1,14 +1,14 @@
 import { Feather } from "@expo/vector-icons";
-import { Animated, StyleSheet, Text, useAnimatedValue } from "react-native";
+import { Animated, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { useIsOnline } from "@/lib/network";
 
 export function OfflineBanner() {
   const online = useIsOnline();
   const insets = useSafeAreaInsets();
-  const translateY = useAnimatedValue(online ? -80 : 0);
+  const translateY = useRef(new Animated.Value(online ? -80 : 0)).current;
 
   useEffect(() => {
     Animated.spring(translateY, {
