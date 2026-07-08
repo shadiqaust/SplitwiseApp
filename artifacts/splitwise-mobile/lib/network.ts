@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AppState, AppStateStatus, Platform } from "react-native";
 
-const PING_URL = "https://api.splitix.app/api/health";
+const PING_URL = "https://api.splitix.app/api/healthz";
 const PING_TIMEOUT_MS = 5000;
 const FOREGROUND_INTERVAL_MS = 10_000;
 
@@ -16,7 +16,7 @@ async function checkConnectivity(): Promise<boolean> {
       signal: controller.signal,
     });
     clearTimeout(id);
-    return res.ok || res.status < 500;
+    return res.ok;
   } catch {
     return false;
   }

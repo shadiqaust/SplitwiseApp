@@ -149,6 +149,28 @@ Every `eas build --profile production` automatically picks this up — no manual
 
 ---
 
+## Production API verification
+
+`api.splitix.app` has been confirmed accessible with the following checks:
+
+| Check | Result |
+|-------|--------|
+| TLS/SSL certificate | Valid — no SSL errors |
+| `GET /api/healthz` | `{"status":"ok"}` HTTP 200 |
+| `GET /api/groups` (invalid token) | `{"error":"Invalid or expired token"}` HTTP 401 |
+| CORS for native Android | Native apps send no `Origin` header — server allows all origin-less requests by design |
+| Android cleartext traffic | Not needed — all traffic goes over `https://` |
+| Internet permission | Auto-included by Expo; no manual declaration required |
+
+The `preview` and `production` EAS profiles both set `EXPO_PUBLIC_DOMAIN=api.splitix.app`, so every Android build automatically targets the live API. The connectivity health check in `lib/network.ts` pings `https://api.splitix.app/api/healthz` and requires a `200 OK` response to consider the device online.
+
+Before submitting to the Play Store, install the preview APK on a real Android device and manually confirm:
+1. Login succeeds
+2. Groups load
+3. An expense can be added
+
+---
+
 ## Build profiles summary
 
 | Profile | Output | Use for |
