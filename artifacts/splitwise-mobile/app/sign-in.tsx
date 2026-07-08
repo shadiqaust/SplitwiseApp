@@ -10,6 +10,8 @@ import {
   View,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Path } from "react-native-svg";
 
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -189,14 +191,18 @@ export default function SignInScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.brand}>
-          <View
-            style={[
-              styles.brandIcon,
-              { backgroundColor: colors.primary, borderRadius: colors.radius },
-            ]}
+          <LinearGradient
+            colors={["#f97316", "#ef4444"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.brandIcon, { borderRadius: 20 }]}
           >
-            <Feather name="dollar-sign" size={28} color="#fff" />
-          </View>
+            <Svg viewBox="0 0 24 24" width={32} height={32} fill="none" stroke="white" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M12 2v20" />
+              <Path d="M18 6l4 6-4 6" />
+              <Path d="M6 18l-4-6 4-6" />
+            </Svg>
+          </LinearGradient>
           <Text style={[styles.brandTitle, { color: colors.foreground }]}>
             Splitix
           </Text>
