@@ -536,6 +536,16 @@ export default function ProfileScreen() {
             </Card>
           )}
 
+          {/* ── Legal ───────────────────────────────────────────────── */}
+          <Pressable
+            onPress={() => router.push("/privacy-policy" as never)}
+            style={{ alignItems: "center", paddingVertical: 8 }}
+          >
+            <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_400Regular", fontSize: 13 }}>
+              Privacy Policy
+            </Text>
+          </Pressable>
+
           {/* ── Logout ──────────────────────────────────────────────── */}
           <Button title="Log out" variant="destructive" onPress={handleSignOut} fullWidth />
         </ScrollView>

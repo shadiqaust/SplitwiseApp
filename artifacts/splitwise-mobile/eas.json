@@ -35,10 +35,18 @@
     },
     "production": {
       "autoIncrement": true,
-      "prebuildCommand": "cd ../.. && npm install -g pnpm@latest --silent && pnpm install --no-frozen-lockfile"
+      "prebuildCommand": "cd ../.. && npm install -g pnpm@latest --silent && pnpm install --no-frozen-lockfile",
+      "android": {
+        "buildType": "app-bundle"
+      }
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "android": {
+        "serviceAccountKeyPath": "./google-service-account.json",
+        "track": "internal"
+      }
+    }
   }
 }
