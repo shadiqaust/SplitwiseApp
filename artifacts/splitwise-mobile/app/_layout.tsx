@@ -18,6 +18,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useGetMe } from "@workspace/api-client-react";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { configureApi, configureUnauthorizedHandler } from "@/lib/api";
 import { AuthProvider, useAuth, getToken } from "@/lib/auth";
 import { useColors } from "@/hooks/useColors";
@@ -152,6 +153,7 @@ export default function RootLayout() {
               <KeyboardProvider>
                 <DisplayCurrencyBridge />
                 <AuthGate />
+                <OfflineBanner />
               </KeyboardProvider>
             </GestureHandlerRootView>
           </QueryClientProvider>

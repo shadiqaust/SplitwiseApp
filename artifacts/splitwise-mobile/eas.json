@@ -31,6 +31,9 @@
       },
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_DOMAIN": "api.splitix.app"
       }
     },
     "production": {
