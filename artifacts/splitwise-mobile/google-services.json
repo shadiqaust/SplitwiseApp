@@ -1,0 +1,30 @@
+{
+  "_IMPORTANT": "Replace this file with the real google-services.json downloaded from your Firebase project (https://console.firebase.google.com). Select your Android app (package: com.splitix.app), go to Project Settings → Your apps → Download google-services.json. Without a real file, FCM tokens cannot be issued and Android push notifications will not work.",
+  "project_info": {
+    "project_number": "REPLACE_WITH_FIREBASE_PROJECT_NUMBER",
+    "project_id": "REPLACE_WITH_FIREBASE_PROJECT_ID",
+    "storage_bucket": "REPLACE_WITH_FIREBASE_PROJECT_ID.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "REPLACE_WITH_FIREBASE_APP_ID",
+        "android_client_info": {
+          "package_name": "com.splitix.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "REPLACE_WITH_FIREBASE_API_KEY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

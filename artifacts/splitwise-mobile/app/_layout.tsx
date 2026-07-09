@@ -23,6 +23,10 @@ import { configureApi, configureUnauthorizedHandler } from "@/lib/api";
 import { AuthProvider, useAuth, getToken } from "@/lib/auth";
 import { useColors } from "@/hooks/useColors";
 import { setDisplayCurrency, useDisplayCurrency } from "@/lib/format";
+import {
+  attachNotificationResponseListener,
+  registerForPushNotificationsAsync,
+} from "@/lib/push";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -89,6 +93,23 @@ function AuthGate() {
     });
     return () => configureUnauthorizedHandler(null);
   }, [signOut]);
+
+  // Wire up the notification-tap deep-link handler once at root mount.
+  // Guards inside push.ts prevent this from running in Expo Go or on web.
+  // Must be attached early so cold-launch taps (app fully terminated) are
+  // drained via getLastNotificationResponseAsync.
+  useEffect(() => {
+    attachNotificationResponseListener();
+  }, []);
+
+  // Automatically register for push when the user signs in. Safe to call
+  // repeatedly — the token is upserted server-side and we skip re-posting
+  // the same token. The diagnostic panel on the Notifications screen always
+  // shows the latest status so the user can see why it failed.
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn || !API_BASE_URL) return;
+    void registerForPushNotificationsAsync(API_BASE_URL);
+  }, [isLoaded, isSignedIn]);
 
   useEffect(() => {
     if (!isLoaded) return;

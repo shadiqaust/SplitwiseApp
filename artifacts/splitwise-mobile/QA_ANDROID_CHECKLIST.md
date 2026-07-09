@@ -114,20 +114,45 @@ Verify on **two devices**: one running Android 11 or below, one running Android 
 
 ## 5. Push Notifications
 
+> **Pre-requisite — google-services.json**
+> The file `artifacts/splitwise-mobile/google-services.json` ships as a placeholder.
+> Before building, replace it with the **real** file from Firebase:
+> 1. Go to [Firebase Console](https://console.firebase.google.com) → your project → Project Settings → Your apps.
+> 2. Select the Android app with package `com.splitix.app` (create it if needed).
+> 3. Download `google-services.json` and copy it to `artifacts/splitwise-mobile/google-services.json`.
+> 4. **Do not commit** the real file — it contains your project's API key.
+> 5. Rebuild the APK/AAB with EAS: `eas build --platform android --profile preview`.
+>
+> The `app.json` field `android.googleServicesFile` already points to this file so EAS
+> prebuild picks it up automatically. Without a real file, the build will succeed but
+> FCM token issuance will fail and the Notifications screen will show `token-error`.
+
 ### 5a. Permission prompt
-- [ ] After sign-in, Android 13+ shows notification permission dialog
+- [ ] After sign-in, Android 13+ shows notification permission dialog automatically
 - [ ] Tap "Allow"
-- [ ] Notifications screen (bell icon) → status shows "ok" with a token
+- [ ] Notifications screen (bell icon) → status shows "Push notifications enabled" in green
 
 ### 5b. Receive a test notification
-- [ ] Have another user (or use backend admin) trigger an expense or payment notification
-- [ ] Notification appears in the Android notification shade
-- [ ] Tapping the notification opens the correct expense/group screen (deep link)
+- [ ] Sign in as **User A** on the physical device (note User A's ID from Profile)
+- [ ] Sign in as **User B** in a browser on the web app (`/`)
+- [ ] As User B, add an expense that includes User A
+- [ ] Notification appears in User A's Android notification shade within a few seconds
+- [ ] Notifications screen shows the new notification in the list
 
-### 5c. Cold-launch deep link
+### 5c. Tapping notification deep-links correctly
+- [ ] With the app **foregrounded**, tap the notification banner
+- [ ] App navigates directly to the expense or group screen
+- [ ] Tapping the notification from the shade while the app is **backgrounded** also deep-links correctly
+
+### 5d. Cold-launch deep link
 - [ ] Fully close the app (swipe away from recents)
 - [ ] Tap the notification from the shade
-- [ ] App opens directly to the correct screen
+- [ ] App opens directly to the correct screen (not the home tab)
+
+### 5e. Admin test notification
+- [ ] Sign in to the web app as a superadmin → Admin panel → Notifications
+- [ ] Send a direct notification to User A's UUID
+- [ ] Notification appears on User A's device within seconds
 
 ---
 
@@ -175,9 +200,12 @@ Verify on **two devices**: one running Android 11 or below, one running Android 
 | Camera permission prompt | | |
 | QR scan (valid) | | |
 | QR scan (invalid) | | |
-| Push notification permission | | |
-| Receive notification | | |
+| Push notification permission (auto on sign-in) | | |
+| Receive notification (expense added by another user) | | |
+| Notification tap deep-link (foregrounded) | | |
+| Notification tap deep-link (backgrounded) | | |
 | Cold-launch deep link | | |
+| Admin test notification | | |
 | Offline banner | | |
 | Reconnect recovery | | |
 
