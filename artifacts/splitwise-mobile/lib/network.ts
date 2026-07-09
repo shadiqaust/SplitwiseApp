@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { AppState, AppStateStatus, Platform } from "react-native";
 
@@ -32,7 +33,14 @@ export function useIsOnline(): boolean {
 
     async function probe() {
       const result = await checkConnectivity();
-      if (mounted) setOnline(result);
+      if (mounted) {
+        setOnline(result);
+        // Keep TanStack Query's onlineManager in sync so that:
+        //  - Queries are paused (not retried) while offline
+        //  - All paused queries automatically refetch the moment connectivity
+        //    is restored, without the user needing to pull-to-refresh
+        onlineManager.setOnline(result);
+      }
     }
 
     void probe();
@@ -50,6 +58,9 @@ export function useIsOnline(): boolean {
       mounted = false;
       if (timerRef.current) clearInterval(timerRef.current);
       sub.remove();
+      // Restore the default online assumption on unmount so TanStack Query
+      // doesn't stay permanently paused if this hook is torn down.
+      onlineManager.setOnline(true);
     };
   }, []);
 

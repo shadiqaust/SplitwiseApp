@@ -35,6 +35,10 @@ const queryClient = new QueryClient({
     queries: {
       retry: 1,
       refetchOnWindowFocus: false,
+      // Automatically refetch all queries the moment connectivity is restored.
+      // Works in tandem with lib/network.ts which keeps onlineManager in sync
+      // with actual reachability (airplane-mode toggling, etc.).
+      refetchOnReconnect: true,
       staleTime: 4_000,
       // Poll every 5s on every query by default so updates from other devices
       // or other users become visible without manual refresh. Per-query
