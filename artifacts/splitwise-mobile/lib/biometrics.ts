@@ -16,6 +16,40 @@ const BIO_OFFERED_USERS_KEY = "sw_bio_offered_users";
 // so we persist this alongside the data.
 const BIO_SECURED_KEY = "sw_bio_secured";
 
+/**
+ * Decode a JWT and return true if its `exp` claim is in the past (or if the
+ * token is malformed/missing). We never verify the signature here — we just
+ * use this to give the user an early, friendly message instead of silently
+ * hitting a 401 after a successful biometric prompt.
+ */
+export function isTokenExpired(token: string | null): boolean {
+  if (!token) return true;
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return true;
+    // Base64url → base64 → decode
+    const payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const json = JSON.parse(atob(payload)) as { exp?: number };
+    if (typeof json.exp !== "number") return false; // no expiry claim → treat as valid
+    return Date.now() / 1000 > json.exp;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Thrown by signInWithBiometrics when the stored JWT has expired. The
+ * biometric vault is intentionally NOT wiped so the user can re-enable after
+ * a fresh password login without touching Profile settings.
+ */
+export class SessionExpiredError extends Error {
+  readonly isSessionExpired = true;
+  constructor() {
+    super("Your session expired — please sign in with your password");
+    this.name = "SessionExpiredError";
+  }
+}
+
 export type BiometricKind = "face" | "fingerprint" | "iris" | "generic";
 
 export interface BiometricCapability {

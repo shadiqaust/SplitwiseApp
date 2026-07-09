@@ -21,6 +21,7 @@ import {
   getBiometricCapability,
   hasOfferedBiometricSetup,
   markBiometricSetupOffered,
+  SessionExpiredError,
   type BiometricCapability,
 } from "@/lib/biometrics";
 import * as SecureStore from "expo-secure-store";
@@ -60,13 +61,17 @@ export default function SignInScreen() {
   }, []);
 
   // Auto-prompt biometric unlock once on mount when the device supports it
-  // and the user previously opted in. Silent-fail so users can still type a
-  // password if they cancel the prompt.
+  // and the user previously opted in. Silent-fail on cancel/failure so users
+  // can still type a password, but surface an expired-session message so the
+  // user knows they need to re-authenticate with their password.
   useEffect(() => {
     if (!biometricEnabled) return;
     if (!bioCapability?.available || !bioCapability.enrolled) return;
-    void signInWithBiometrics().catch(() => {
-      // Cancelled / failed — leave the form visible.
+    void signInWithBiometrics().catch((err: unknown) => {
+      if (err instanceof SessionExpiredError) {
+        setError(err.message);
+      }
+      // Any other error (cancelled, failed) — leave the form visible silently.
     });
     // Only run once per cap discovery.
     // eslint-disable-next-line react-hooks/exhaustive-deps

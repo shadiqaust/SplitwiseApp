@@ -16,7 +16,9 @@ import {
   disableBiometric,
   enableBiometric,
   isBiometricEnabled,
+  isTokenExpired,
   refreshStoredBiometricToken,
+  SessionExpiredError,
   unlockBiometricSession,
 } from "./biometrics";
 
@@ -152,6 +154,13 @@ export function AuthProvider({ children, apiBaseUrl }: { children: React.ReactNo
   const signInWithBiometrics = useCallback(async () => {
     const session = await unlockBiometricSession("Sign in to Splitix");
     if (!session) throw new Error("Biometric sign-in cancelled or unavailable");
+    // Check expiry BEFORE touching auth state. The vault is intentionally left
+    // intact so the user can re-enable after a fresh password login without
+    // going to Profile — they just need to sign in with their password once
+    // and the next biometric unlock will use the refreshed token.
+    if (isTokenExpired(session.token)) {
+      throw new SessionExpiredError();
+    }
     const user = session.user as AuthUser;
     await storeItem(TOKEN_KEY, session.token);
     await storeItem(USER_KEY, JSON.stringify(user));
