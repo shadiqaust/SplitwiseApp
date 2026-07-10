@@ -7,7 +7,7 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "installCommand": "npm install -g pnpm@latest --silent && pnpm install --no-frozen-lockfile",
+      "prebuildCommand": "npm install -g pnpm@10 --silent && pnpm install --no-frozen-lockfile",
       "ios": {
         "simulator": false
       },
@@ -18,14 +18,14 @@
     "simulator": {
       "developmentClient": true,
       "distribution": "internal",
-      "installCommand": "npm install -g pnpm@latest --silent && pnpm install --no-frozen-lockfile",
+      "prebuildCommand": "npm install -g pnpm@10 --silent && pnpm install --no-frozen-lockfile",
       "ios": {
         "simulator": true
       }
     },
     "preview": {
       "distribution": "internal",
-      "installCommand": "npm install -g pnpm@latest --silent && pnpm install --no-frozen-lockfile",
+      "prebuildCommand": "npm install -g pnpm@10 --silent && pnpm install --no-frozen-lockfile",
       "ios": {
         "simulator": false
       },
@@ -38,7 +38,7 @@
     },
     "production": {
       "autoIncrement": true,
-      "installCommand": "npm install -g pnpm@latest --silent && pnpm install --no-frozen-lockfile",
+      "prebuildCommand": "npm install -g pnpm@10 --silent && pnpm install --no-frozen-lockfile",
       "android": {
         "buildType": "app-bundle"
       },
