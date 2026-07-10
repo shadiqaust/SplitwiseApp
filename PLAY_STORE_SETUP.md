@@ -160,14 +160,133 @@ Every `eas build --profile production` automatically picks this up — no manual
 | `GET /api/groups` (invalid token) | `{"error":"Invalid or expired token"}` HTTP 401 |
 | CORS for native Android | Native apps send no `Origin` header — server allows all origin-less requests by design |
 | Android cleartext traffic | Not needed — all traffic goes over `https://` |
-| Internet permission | Auto-included by Expo; no manual declaration required |
+| Internet permission | Declared in `app.json` under `android.permissions` |
 
 The `preview` and `production` EAS profiles both set `EXPO_PUBLIC_DOMAIN=api.splitix.app`, so every Android build automatically targets the live API. The connectivity health check in `lib/network.ts` pings `https://api.splitix.app/api/healthz` and requires a `200 OK` response to consider the device online.
 
-Before submitting to the Play Store, install the preview APK on a real Android device and manually confirm:
-1. Login succeeds
-2. Groups load
-3. An expense can be added
+---
+
+## Android device smoke test
+
+Run this before every Play Store submission. Use the **preview** profile (produces a directly-installable APK — no Play Store needed).
+
+### Build the preview APK
+
+```bash
+cd artifacts/splitwise-mobile
+eas build --platform android --profile preview
+```
+
+- Build runs in Expo's cloud (~15–25 min). You will receive an email with a download link.
+- Download the `.apk` file.
+
+### Install on a real Android device
+
+**Option A — ADB (USB cable)**
+```bash
+# Enable USB Debugging on the device: Settings → Developer options → USB debugging
+adb install -r path/to/splitix-preview.apk
+```
+
+**Option B — Direct download**
+- Upload the `.apk` to Google Drive / Dropbox and open the link on the device.
+- Android will ask you to allow installation from unknown sources — tap **Allow from this source** once.
+
+---
+
+### Smoke test checklist
+
+Work through each step in order. Mark ✅ when it passes, ❌ and note the error if it fails.
+
+#### 1. App launch
+- [ ] App opens (no crash on startup, no blank white screen)
+- [ ] Splitix logo and "Log in" / "Create account" buttons are visible
+
+#### 2. Sign-in with an existing account
+- [ ] Enter a known email + password and tap **Log in**
+- [ ] Login completes within 5 seconds
+- [ ] App navigates to the Home (dashboard) tab — **not** stuck on the login screen
+- [ ] Dashboard shows the correct name (top greeting) and total balance
+
+**Success signal:** Home tab visible with your name. No error message.
+**Failure signal:** "Failed to sign in", spinner that never resolves, or the login screen stays put — indicates a network or CORS problem. See [Debugging network issues](#debugging-network-issues) below.
+
+#### 3. Groups load
+- [ ] Tap the **Groups** tab
+- [ ] At least one group is listed (or the empty state is shown cleanly — no error toast)
+- [ ] Tap a group — the group detail screen opens and expense list loads
+
+#### 4. Add an expense
+- [ ] Inside a group, tap the **+** / **Add expense** button
+- [ ] The "Add expense" modal opens
+- [ ] Fill in:
+  - Description: `Smoke test` (or any text)
+  - Amount: `10`
+  - Leave split as **Equally**
+- [ ] Tap **Save expense**
+- [ ] Expense appears in the group's expense list
+- [ ] Group balances update (amounts change to reflect the new expense)
+
+**Success signal:** Expense row visible in the list within 2–3 seconds. No error message.
+**Failure signal:** "Failed to add expense" toast or the save button stays in a loading state — indicates the API rejected the request. See below.
+
+#### 5. Activity feed
+- [ ] Tap the **Activity** tab
+- [ ] The new "Smoke test" expense appears in the feed
+
+#### 6. Sign out
+- [ ] Go to **Profile** → **Log out**
+- [ ] App returns to the login screen
+- [ ] Sign-in form is clean (no stale data from the previous session)
+
+---
+
+### Debugging network issues
+
+If any step fails with a network-related error, run these checks from a laptop on the same Wi-Fi network as the test device:
+
+```bash
+# 1. Confirm the API is reachable
+curl -i https://api.splitix.app/api/healthz
+# Expected: HTTP/2 200  {"status":"ok"}
+
+# 2. Confirm auth endpoint works
+curl -i -X POST https://api.splitix.app/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"YOUR_EMAIL","password":"YOUR_PASSWORD"}'
+# Expected: HTTP/2 200  {"token":"...","user":{...}}
+```
+
+If both `curl` commands succeed but the app still fails:
+
+1. Connect the device via USB and open `adb logcat`:
+   ```bash
+   adb logcat -s ReactNativeJS | grep -i "error\|network\|fetch\|ssl"
+   ```
+2. Reproduce the failing step in the app.
+3. Look for lines containing `TypeError: Network request failed` (device can't reach the server) or `SSL` (certificate issue).
+
+Common causes and fixes:
+
+| Symptom | Likely cause | Fix |
+|---------|-------------|-----|
+| `Network request failed` | Device is on a network that blocks outbound HTTPS | Switch to mobile data or a different Wi-Fi network |
+| `SSL handshake` error | Corporate/VPN proxy intercepting TLS | Disable VPN; test on mobile data |
+| Login stuck spinning | Push notification permission prompt blocked the thread | Dismiss any system permission dialog on the device |
+| `401 Unauthorized` after login | JWT expired in the same session | Should not happen — if it does, sign out and back in |
+
+---
+
+### Confirming the APK targets the live API
+
+To verify the correct API URL is baked into the APK before installing:
+
+```bash
+# Decode the APK and grep for the domain
+unzip -p path/to/splitix-preview.apk assets/index.android.bundle \
+  | strings | grep "api.splitix.app"
+# Should print at least one match showing the domain is embedded
+```
 
 ---
 
@@ -192,5 +311,6 @@ Before submitting to the Play Store, install the preview APK on a real Android d
 - [ ] At least 2 phone screenshots uploaded
 - [ ] Content rating questionnaire completed
 - [ ] Target audience set to 18+
-- [ ] Production API URL set as EAS environment variable
-- [ ] App tested on a real Android device before submission
+- [ ] Production API URL set as EAS environment variable ✓ already in eas.json
+- [ ] Preview APK built (`eas build --platform android --profile preview`) and installed on a real Android device
+- [ ] Android smoke test completed — all 6 steps in the [Android device smoke test](#android-device-smoke-test) section passed
