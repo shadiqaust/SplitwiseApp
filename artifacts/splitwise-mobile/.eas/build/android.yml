@@ -1,0 +1,14 @@
+build:
+  name: Android Build
+  steps:
+    - eas/checkout
+    - run:
+        name: Install pnpm@10
+        command: npm install -g pnpm@10 --silent
+    - run:
+        name: Install workspace dependencies
+        command: pnpm install --no-frozen-lockfile
+    - eas/use_npm_token
+    - eas/resolve_build_config
+    - eas/prebuild
+    - eas/android_build

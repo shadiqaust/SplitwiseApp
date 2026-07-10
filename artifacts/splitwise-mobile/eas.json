@@ -5,9 +5,9 @@
   },
   "build": {
     "development": {
+      "config": ".eas/build/android.yml",
       "developmentClient": true,
       "distribution": "internal",
-      "prebuildCommand": "npm install -g pnpm@10 --silent && pnpm install --no-frozen-lockfile",
       "ios": {
         "simulator": false
       },
@@ -18,14 +18,14 @@
     "simulator": {
       "developmentClient": true,
       "distribution": "internal",
-      "prebuildCommand": "npm install -g pnpm@10 --silent && pnpm install --no-frozen-lockfile",
+      "prebuildCommand": "npm install -g pnpm@10 --silent && cd ../.. && pnpm install --no-frozen-lockfile",
       "ios": {
         "simulator": true
       }
     },
     "preview": {
+      "config": ".eas/build/android.yml",
       "distribution": "internal",
-      "prebuildCommand": "npm install -g pnpm@10 --silent && pnpm install --no-frozen-lockfile",
       "ios": {
         "simulator": false
       },
@@ -37,8 +37,8 @@
       }
     },
     "production": {
+      "config": ".eas/build/android.yml",
       "autoIncrement": true,
-      "prebuildCommand": "npm install -g pnpm@10 --silent && pnpm install --no-frozen-lockfile",
       "android": {
         "buildType": "app-bundle"
       },
